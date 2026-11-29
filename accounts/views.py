@@ -2,14 +2,17 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ai import osm
 from ai.matching import match_score
 from ai.radar import radar as radar_results
+from deals.throttle import allow
 from shopmates_project.links import absolute_url
 
+from . import geocode
 from .access import approved_shops, get_membership, owner_required, shop_required
 from .forms import ShopForm, StaffAddForm
 from .models import Shop, ShopMembership
@@ -25,7 +28,7 @@ def home(request):
 def shop_create(request):
     if get_membership(request.user):
         return redirect('accounts:shop_edit')
-    form = ShopForm(request.POST or None)
+    form = ShopForm(request.POST or None, location_optional=geocode.was_down(request.user))
     if request.method == 'POST' and form.is_valid():
         shop = form.save(commit=False)
         shop.status = Shop.Status.APPROVED if settings.SHOPS_AUTO_APPROVE else Shop.Status.PENDING
@@ -44,12 +47,40 @@ def shop_edit(request):
     if request.membership.role != ShopMembership.Role.OWNER:
         return render(request, 'accounts/forbidden.html',
                       {'message': 'Only shop owners can edit the shop.'}, status=403)
-    form = ShopForm(request.POST or None, instance=request.shop)
+    form = ShopForm(request.POST or None, instance=request.shop,
+                    location_optional=geocode.was_down(request.user))
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, 'Shop updated.')
         return redirect('accounts:shop_edit')
     return render(request, 'accounts/shop_form.html', {'form': form, 'creating': False})
+
+
+def _may_search(user):
+    return allow(f'address-search:{user.pk}', settings.ADDRESS_SEARCH_LIMIT_PER_HOUR)
+
+
+@login_required
+def address_search(request):
+    """Suggestions for the address box on the shop form."""
+    if not _may_search(request.user):
+        return JsonResponse({'error': 'Too many searches. Try again later.'}, status=429)
+    text = request.GET.get('q', '')
+    results = geocode.search(text)
+    geocode.remember_result(request.user, results is not None)
+    if results is None:
+        return JsonResponse({'error': 'Address search is unavailable. You can save without a location '
+                                      'and add it later.'}, status=503)
+    return JsonResponse({'results': results})
+
+
+@login_required
+def address_exact(request):
+    """The exact position of the suggestion an owner picked, or null."""
+    if not _may_search(request.user):
+        return JsonResponse({'error': 'Too many searches. Try again later.'}, status=429)
+    position = geocode.exact(*(request.GET.get(name, '') for name in ('address', 'city', 'state')))
+    return JsonResponse({'position': position})
 
 
 @owner_required

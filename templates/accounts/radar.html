@@ -20,7 +20,7 @@
   {% if not shop_approved %}<div class="banner" role="status">Your shop is waiting for approval. You can browse, but not propose deals yet.</div>{% endif %}
   {% if not has_location %}
     <div class="scroll">
-      <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>Add your shop location</h2><p class="sm">Radar measures walking distance, so it needs your shop's latitude and longitude.</p><a class="btn" href="{% url 'accounts:shop_edit' %}">Go to My shop</a></div>
+      <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>Add your shop location</h2><p class="sm">Radar measures walking distance, so choose your shop's address from the list in My shop.</p><a class="btn" href="{% url 'accounts:shop_edit' %}">Go to My shop</a></div>
     </div>
   {% else %}
     {% if osm_unavailable %}<div class="banner" role="status">Showing ShopMates shops only</div>{% endif %}

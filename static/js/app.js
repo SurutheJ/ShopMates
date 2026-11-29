@@ -222,6 +222,90 @@
     showOffline();
   }
 
+  // Address search on the shop form: type, then pick a suggestion, which fills the hidden latitude and longitude.
+  // Typing in the address or city afterwards clears them, so the map pin never disagrees with the text.
+  var addressBox = document.querySelector('[data-address-search]');
+  if (addressBox) {
+    var shopForm = addressBox.form;
+    var cityBox = shopForm.elements.city, latBox = shopForm.elements.latitude, lonBox = shopForm.elements.longitude;
+    var suggestions = document.createElement('ul'), searchNote = document.createElement('span');
+    suggestions.className = 'suggest';
+    suggestions.setAttribute('aria-label', 'Matching addresses');
+    searchNote.className = 'hint';
+    searchNote.setAttribute('role', 'status');
+    addressBox.parentNode.insertBefore(suggestions, addressBox.nextSibling);
+    addressBox.parentNode.insertBefore(searchNote, suggestions.nextSibling);
+    if (latBox.value) { searchNote.textContent = 'Location set.'; }
+    var searchTimer, searchTurn = 0;
+    var clearPick = function () { latBox.value = ''; lonBox.value = ''; };
+    // The typing search sometimes knows only the street. Then ask once for the exact house.
+    var findExact = function (place, turn) {
+      var streetOnly = function () {
+        if (turn === searchTurn) { searchNote.textContent = 'Only the street was found, so your map pin may be off.'; }
+      };
+      searchNote.textContent = 'Finding the exact spot...';
+      var query = new URLSearchParams({address: place.address, city: place.city, state: place.state});
+      fetch(addressBox.dataset.addressExact + '?' + query)
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (d) {
+          if (turn !== searchTurn) { return; }     // the owner has typed or picked something else since
+          if (!d.position) { streetOnly(); return; }
+          latBox.value = d.position.lat;
+          lonBox.value = d.position.lon;
+          searchNote.textContent = 'Location set.';
+        })
+        .catch(streetOnly);
+    };
+    var choose = function (place) {
+      addressBox.value = place.address;
+      if (place.city) { cityBox.value = place.city; }
+      latBox.value = place.lat;
+      lonBox.value = place.lon;
+      suggestions.textContent = '';
+      searchNote.textContent = 'Location set.';
+      searchTurn += 1;
+      if (place.approximate) { findExact(place, searchTurn); }
+    };
+    var showMatches = function (places) {
+      searchNote.textContent = places.length
+        ? 'Choose your address. Data \u00a9 OpenStreetMap contributors.'
+        : 'No match. Add the city, or try the street name.';
+      places.forEach(function (place) {
+        var item = document.createElement('li'), button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = place.label;      // textContent, so map data can never run as HTML
+        button.addEventListener('click', function () { choose(place); });
+        item.appendChild(button);
+        suggestions.appendChild(item);
+      });
+    };
+    addressBox.addEventListener('input', function () {
+      var text = addressBox.value.trim(), turn = ++searchTurn;
+      clearPick();
+      clearTimeout(searchTimer);
+      suggestions.textContent = '';
+      searchNote.textContent = '';
+      if (text.length < 4) { return; }
+      searchTimer = setTimeout(function () {       // wait for a pause in typing, to be fair to the free service
+        searchNote.textContent = 'Searching...';
+        fetch(addressBox.dataset.addressSearch + '?q=' + encodeURIComponent(text))
+          .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, data: d}; }); })
+          .then(function (res) {
+            if (turn !== searchTurn) { return; }   // the text changed while this search was running
+            if (!res.ok) { searchNote.textContent = res.data.error; return; }
+            showMatches(res.data.results);
+          })
+          .catch(function () { if (turn === searchTurn) { searchNote.textContent = 'Could not search. Try again.'; } });
+      }, 500);
+    });
+    cityBox.addEventListener('input', function () {
+      clearPick();
+      searchTurn += 1;
+      suggestions.textContent = '';
+      searchNote.textContent = 'Type in the address box to choose your address again.';
+    });
+  }
+
   // "Draft with AI" on the new-deal form.
   var draftButton = document.getElementById('ai-draft');
   if (draftButton) {

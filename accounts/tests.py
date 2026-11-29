@@ -10,7 +10,7 @@ PASSWORD = 'test-pass-12345'
 
 SHOP_FORM = {
     'name': 'Green Cafe', 'category': 'cafe', 'address': '1 Green St', 'city': 'Champaign',
-    'hours': 'Mon-Fri 7-6', 'typical_order_value': '9.50', 'latitude': '', 'longitude': '',
+    'hours': 'Mon-Fri 7-6', 'typical_order_value': '9.50', 'latitude': '40.1103', 'longitude': '-88.229',
 }
 
 
@@ -48,7 +48,7 @@ class ShopSetupTests(TestCase):
         self.assertEqual(Shop.objects.get().status, Shop.Status.PENDING)
 
     def test_one_coordinate_without_the_other_is_rejected(self):
-        response = self.client.post(reverse('accounts:shop_create'), {**SHOP_FORM, 'latitude': '40.1'})
+        response = self.client.post(reverse('accounts:shop_create'), {**SHOP_FORM, 'longitude': ''})
         self.assertEqual(Shop.objects.count(), 0)
         self.assertContains(response, 'both latitude and longitude')
 

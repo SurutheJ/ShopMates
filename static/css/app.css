@@ -90,7 +90,7 @@ a{color:var(--teal-ink);font-weight:600}
 .btn.sm{min-height:var(--tap);padding:0 var(--s-4)}
 .app.bare{grid-template-rows:var(--topbar-h) minmax(0,1fr)} .app.bare .bottomnav,.app.bare .rail{display:none}
 @media (min-width:768px){ .app.bare{grid-template-columns:minmax(0,1fr)} }
-.field .hint{font-size:var(--fs-xs);color:var(--muted)} .field .err{font-size:var(--fs-sm);color:var(--danger);font-weight:700}
+.field .hint{font-size:var(--fs-xs);color:var(--muted)} .field .err,.field .error{font-size:var(--fs-sm);color:var(--danger);font-weight:700}
 .input.invalid{border-color:var(--danger)} select.input{appearance:auto}
 textarea.input{min-height:100px;padding:var(--s-3) var(--s-4);resize:none}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-sm);min-height:var(--tap)} .check input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--teal)}
@@ -221,6 +221,11 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 /* Deal form (new, edit, counter): the form wraps the scroll panes, so it fills the screen and passes the height down. */
 [tabindex="-1"]:focus{outline:none}                         /* wizard moves focus to the step heading for screen readers; no ring on a heading */
 #deal-form{display:flex;flex-direction:column;flex:1;min-height:0;gap:var(--s-3)}
+
+/* Address suggestions on the shop form */
+.suggest{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s-1)} .suggest:empty{display:none}
+.suggest button{width:100%;min-height:var(--tap);text-align:left;font:inherit;font-size:var(--fs-sm);padding:var(--s-2) var(--s-3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);cursor:pointer}
+.suggest button:hover{background:var(--sand)}
 
 /* Deal Radar map */
 /* Phones: the map is the first thing inside the one .scroll region, 200px tall, and scrolls away with the list.

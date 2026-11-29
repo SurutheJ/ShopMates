@@ -129,6 +129,8 @@ CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
         'LOCATION': 'django_cache',
+        # Above the default of 300, so saved address searches do not push out the rate-limit counts.
+        'OPTIONS': {'MAX_ENTRIES': 5000},
     }
 }
 
@@ -211,6 +213,12 @@ AI_DRAFT_LIMIT_PER_HOUR = env_int('AI_DRAFT_LIMIT_PER_HOUR', 10)  # per user
 # Deal Radar: also list nearby shops from OpenStreetMap (one cached Overpass request).
 # False means the radar page makes no outside call and shows ShopMates shops only.
 RADAR_OSM_ENABLED = env_bool('RADAR_OSM_ENABLED', True)
+
+# Address search on the shop form (accounts/geocode.py). The service is free and needs no key.
+ADDRESS_SEARCH_URL = 'https://photon.komoot.io/api/'                  # suggestions while typing
+ADDRESS_EXACT_URL = 'https://nominatim.openstreetmap.org/search'      # one lookup for the picked address
+ADDRESS_SEARCH_NEAR = (40.1106, -88.2284)    # results near here (Champaign) are listed first
+ADDRESS_SEARCH_LIMIT_PER_HOUR = env_int('ADDRESS_SEARCH_LIMIT_PER_HOUR', 200)  # per user
 
 # ---------------------------------------------------------------------------
 # Logging. Console for the dev server and the host's log viewer, plus a rotating

@@ -95,7 +95,8 @@ CSV and JSON of a deal's redemptions and summary, for the parties to that deal. 
 | Google OAuth | Sign-in | Needs both localhost and production redirect URIs |
 | Gemini API | Drafting, deal explanation, playbook answers | Free-tier rate limit (we saw HTTP 429); host reachability unverified |
 | OpenStreetMap (Overpass, tiles) | Radar lists nearby places and shows the map | Host reachability unverified; only rounded coordinates are sent |
-| Address lookup | **Not built.** Owners enter latitude and longitude by hand | To do |
+| Photon (address search) | Suggests addresses while an owner types on the shop form, and fills latitude and longitude | Built. Typed text is sent; host reachability unverified. If it fails, the shop can be saved without a location |
+| Nominatim (exact position) | One lookup when the picked suggestion knows only the street. At most one request a second, saved for a day | Built. The picked address is sent; host reachability unverified. If it fails, the street position is kept |
 
 ## Testing approach
 

@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 
 from .models import Shop, ShopMembership
 
@@ -9,15 +10,19 @@ class ShopForm(forms.ModelForm):
         model = Shop
         fields = ['name', 'category', 'address', 'city', 'hours', 'description', 'typical_order_value',
                   'margin_pct', 'latitude', 'longitude']
-        help_texts = {
-            'latitude': 'Optional. Lets other shops see how far away you are.',
-            'longitude': 'Optional.',
-        }
+        # Filled by the address search (static/js/app.js), never typed.
+        widgets = {'latitude': forms.HiddenInput, 'longitude': forms.HiddenInput}
+        help_texts = {'address': 'Start typing, then choose your address from the list.'}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, location_optional=False, **kwargs):
+        """location_optional: the address search is not working, so a shop may be saved without a position."""
         super().__init__(*args, **kwargs)
+        self.location_optional = location_optional
         for field in self.fields.values():
             field.widget.attrs['class'] = 'input'   # the designv2 field style
+        self.fields['address'].widget.attrs.update(
+            {'data-address-search': reverse('accounts:address_search'),
+             'data-address-exact': reverse('accounts:address_exact'), 'autocomplete': 'off'})
 
     def clean(self):
         cleaned = super().clean()
@@ -28,6 +33,14 @@ class ShopForm(forms.ModelForm):
             self.add_error('latitude', 'Latitude must be between -90 and 90.')
         if lon is not None and not (-180 <= lon <= 180):
             self.add_error('longitude', 'Longitude must be between -180 and 180.')
+        # A saved position belongs to the saved address: new text with the old position is out of date.
+        changed = set(self.changed_data)
+        stale = (self.instance.pk is not None and bool(changed & {'address', 'city'})
+                 and not changed & {'latitude', 'longitude'})
+        if stale and self.location_optional:
+            cleaned['latitude'] = cleaned['longitude'] = None
+        elif (stale or lat is None) and not self.location_optional:
+            self.add_error('address', 'Choose your address from the list so your shop appears on the map.')
         return cleaned
 
 

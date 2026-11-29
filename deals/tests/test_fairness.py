@@ -166,7 +166,7 @@ class FairnessEndpointTests(DealTestCase):
 class ShopMarginFormTests(SimpleTestCase):
     def form(self, margin):
         return ShopForm({'name': 'Green Cafe', 'category': 'cafe', 'address': '1 Green St', 'city': 'Champaign',
-                         'hours': '', 'typical_order_value': '9.50', 'latitude': '', 'longitude': '',
+                         'hours': '', 'typical_order_value': '9.50', 'latitude': '40.1103', 'longitude': '-88.229',
                          'margin_pct': margin})
 
     def test_accepts_a_margin_or_none(self):
