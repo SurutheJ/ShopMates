@@ -26,6 +26,15 @@ class Shop(models.Model):
         RETAIL = 'retail', 'Retail'
         OTHER = 'other', 'Other'
 
+    class TimeZone(models.TextChoices):
+        EASTERN = 'America/New_York', 'Eastern'
+        CENTRAL = 'America/Chicago', 'Central'
+        MOUNTAIN = 'America/Denver', 'Mountain'
+        ARIZONA = 'America/Phoenix', 'Arizona'
+        PACIFIC = 'America/Los_Angeles', 'Pacific'
+        ALASKA = 'America/Anchorage', 'Alaska'
+        HAWAII = 'Pacific/Honolulu', 'Hawaii'
+
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending approval'
         APPROVED = 'approved', 'Approved'
@@ -36,6 +45,10 @@ class Shop(models.Model):
     address = models.CharField(max_length=200)
     city = models.CharField(max_length=80, default='Champaign')
     hours = models.CharField(max_length=200, blank=True, help_text='For example: Mon-Fri 7am-6pm')
+    time_zone = models.CharField(
+        max_length=40, choices=TimeZone.choices, default=TimeZone.CENTRAL,
+        help_text='The time zone your opening hours are in.',
+    )
     description = models.CharField(
         max_length=300, blank=True,
         help_text='One or two sentences about your shop and customers, in your own words. '
@@ -69,6 +82,11 @@ class Shop(models.Model):
     def category_short(self):
         """The category name cut to its first words before ' and ', for tags and chips ("Flowers", not "Flowers and gifts")."""
         return self.get_category_display().split(' and ')[0]
+
+    @property
+    def hours_label(self):
+        """Opening hours with their time zone, or '' when no hours are saved."""
+        return f'{self.hours} ({self.get_time_zone_display()} time)' if self.hours else ''
 
     @property
     def initials(self):

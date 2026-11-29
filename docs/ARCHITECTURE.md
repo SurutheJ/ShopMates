@@ -42,7 +42,7 @@ erDiagram
 | Model | Key fields | Notes |
 |---|---|---|
 | `User` | extends `AbstractUser` | Custom user model from day one |
-| `Shop` | name, category, address, city, hours, description, typical_order_value, margin_pct, optional latitude/longitude, status | pending, approved, suspended. Dev auto-approves; prod needs an admin. Margin empty means 50% and is marked "assumed" |
+| `Shop` | name, category, address, city, hours (entered as ticked days with one opening and closing time, saved as text), time_zone (for the hours), description, typical_order_value, margin_pct, optional latitude/longitude, status | pending, approved, suspended. Dev auto-approves; prod needs an admin. Margin empty means 50% and is marked "assumed" |
 | `OsmQueryCache` | key, payload, fetched_at | Cached OpenStreetMap answers for Radar, 7 days |
 | `ShopMembership` | user, shop, role (owner/staff) | MVP: one shop per user |
 | `Deal` | proposer, recipient, status, turn, response_deadline, proposer_token, recipient_token | Two UUID tokens, one per shop's QR code |

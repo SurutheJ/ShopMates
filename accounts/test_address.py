@@ -203,7 +203,7 @@ class ShopLocationTests(TestCase):
     def setUp(self):
         self.user = make_user('newowner')
         self.client.force_login(self.user)
-        self.data = {'name': 'Fruit Bar', 'category': 'cafe', 'address': '1 Green Street', 'city': 'Champaign',
+        self.data = {'name': 'Fruit Bar', 'category': 'cafe', 'address': '1 Green Street', 'city': 'Champaign', 'time_zone': 'America/Chicago',
                      'hours': '', 'typical_order_value': '9', 'latitude': '', 'longitude': ''}
         self.picked = {**self.data, 'latitude': '40.1103', 'longitude': '-88.229'}
 

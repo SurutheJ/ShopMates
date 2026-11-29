@@ -55,7 +55,7 @@ class MyShopScreenTests(DealTestCase):
         self.assertIn('class="error"', html)
 
     def test_valid_save_still_updates_and_redirects(self):
-        data = {'name': 'Green Cafe 2', 'category': 'cafe', 'address': '1 Main', 'city': 'Champaign', 'typical_order_value': '9',
+        data = {'name': 'Green Cafe 2', 'category': 'cafe', 'address': '1 Main', 'city': 'Champaign', 'time_zone': 'America/Chicago', 'typical_order_value': '9',
                 'latitude': '40.1103', 'longitude': '-88.229'}
         self.assertRedirects(self.client.post(reverse('accounts:shop_edit'), data), reverse('accounts:shop_edit'))
         self.cafe.refresh_from_db()

@@ -222,6 +222,12 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 [tabindex="-1"]:focus{outline:none}                         /* wizard moves focus to the step heading for screen readers; no ring on a heading */
 #deal-form{display:flex;flex-direction:column;flex:1;min-height:0;gap:var(--s-3)}
 
+/* Opening hours on the shop form: the days, then one pair of times */
+.hours{display:flex;flex-direction:column;gap:var(--s-2)}
+.hours-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-1) var(--s-2)} .hours-days .check{align-items:center}
+.hours-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-2)} .hours-times label{display:flex;flex-direction:column;gap:var(--s-1)}
+@media (max-width:359px){ .hours-times .input{padding:0 var(--s-2)} .hours-times input::-webkit-calendar-picker-indicator{display:none} }   /* room for AM and PM; a tap still opens the picker */
+
 /* Address suggestions on the shop form */
 .suggest{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s-1)} .suggest:empty{display:none}
 .suggest button{width:100%;min-height:var(--tap);text-align:left;font:inherit;font-size:var(--fs-sm);padding:var(--s-2) var(--s-3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);cursor:pointer}

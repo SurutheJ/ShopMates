@@ -32,7 +32,7 @@
       <dl class="kv">
         <dt>Category</dt><dd>{{ my_shop.get_category_display }}</dd>
         <dt>Address</dt><dd>{{ my_shop.address }}, {{ my_shop.city }}</dd>
-        <dt>Hours</dt><dd>{{ my_shop.hours|default:"Not set" }}</dd>
+        <dt>Hours</dt><dd>{{ my_shop.hours_label|default:"Not set" }}</dd>
         <dt>Typical order</dt><dd>${{ my_shop.typical_order_value|floatformat:"-2" }}</dd>
         <dt>Location</dt><dd>{% if my_shop.latitude is not None %}Set{% else %}Not set{% endif %}</dd>
       </dl>

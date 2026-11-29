@@ -9,7 +9,7 @@ User = get_user_model()
 PASSWORD = 'test-pass-12345'
 
 SHOP_FORM = {
-    'name': 'Green Cafe', 'category': 'cafe', 'address': '1 Green St', 'city': 'Champaign',
+    'name': 'Green Cafe', 'category': 'cafe', 'address': '1 Green St', 'city': 'Champaign', 'time_zone': 'America/Chicago',
     'hours': 'Mon-Fri 7-6', 'typical_order_value': '9.50', 'latitude': '40.1103', 'longitude': '-88.229',
 }
 

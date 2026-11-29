@@ -16,7 +16,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | 8 | Secrets live in `.env`, never in git | Security |
 | 9 | Never commit to `main`; feature branches and reviewed PRs | Team convention |
 | 10 | Only owners approve, counter or decline. Staff see their shop's pending deals but can't act | Staff only need to confirm redemptions |
-| 11 | One time zone, America/Chicago | Our pilot area; dates and exports match what the page shows |
+| 11 | One time zone, America/Chicago, for deal dates, expiry and exports. Each shop also records the time zone of its opening hours (added 2026-11-29) | Our pilot area; dates and exports match what the page shows |
 
 ## Implemented choices
 

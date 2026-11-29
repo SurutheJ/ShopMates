@@ -14,7 +14,7 @@
     <div>
       <h1>{{ shop.name }}</h1>
       <p style="margin-top:6px"><span class="tag cat--{{ shop.category }}">{{ shop.category_short }}</span>{% if is_mine %} <span class="muted sm">this is your shop</span>{% endif %}</p>
-      <p class="muted sm" style="margin-top:4px">{{ shop.address }}, {{ shop.city }}{% if shop.hours %} &middot; {{ shop.hours }}{% endif %}</p>
+      <p class="muted sm" style="margin-top:4px">{{ shop.address }}, {{ shop.city }}{% if shop.hours %} &middot; {{ shop.hours_label }}{% endif %}</p>
     </div>
   </div>
   <div class="scroll">

@@ -2,13 +2,16 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from .hours_field import HoursField
 from .models import Shop, ShopMembership
 
 
 class ShopForm(forms.ModelForm):
+    hours = HoursField(required=False, help_text='Tick the days you are open. The same times apply to each of them.')
+
     class Meta:
         model = Shop
-        fields = ['name', 'category', 'address', 'city', 'hours', 'description', 'typical_order_value',
+        fields = ['name', 'category', 'address', 'city', 'hours', 'time_zone', 'description', 'typical_order_value',
                   'margin_pct', 'latitude', 'longitude']
         # Filled by the address search (static/js/app.js), never typed.
         widgets = {'latitude': forms.HiddenInput, 'longitude': forms.HiddenInput}
@@ -18,6 +21,7 @@ class ShopForm(forms.ModelForm):
         """location_optional: the address search is not working, so a shop may be saved without a position."""
         super().__init__(*args, **kwargs)
         self.location_optional = location_optional
+        self.fields['hours'].widget.saved = self.instance.hours
         for field in self.fields.values():
             field.widget.attrs['class'] = 'input'   # the designv2 field style
         self.fields['address'].widget.attrs.update(
