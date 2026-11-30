@@ -41,7 +41,7 @@ The demo data includes an active cafe and bookstore deal with two weeks of redem
 .venv/bin/python manage.py test
 ```
 
-516 tests passed on 16 Nov. For pages there are two browser checks (they need Playwright: `pip install playwright && playwright install chromium`). Run them against a running copy of the app on its own port with a scratch copy of the database, not your real data:
+693 tests passed on 30 Nov. For pages there are two browser checks (they need Playwright: `pip install playwright && playwright install chromium`). Run them against a running copy of the app on its own port with a scratch copy of the database, not your real data:
 
 ```bash
 python designv2/check_layout.py http://127.0.0.1:8002 demo_cafe shopmates-demo-1 /inbox/ /discover/   # the page itself must not scroll
