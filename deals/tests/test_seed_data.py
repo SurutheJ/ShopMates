@@ -22,13 +22,13 @@ class ShowcaseShopsTests(TestCase):
         self.assertEqual(len(shops), 16)
         for shop in shops:
             self.assertIn(shop.city, ('Champaign', 'Urbana'), shop)
-            self.assertRegex(shop.address, r'^\d+ (East|West|North|South)? ?[A-Za-z]+.*(Street|Avenue)$', shop)
+            self.assertRegex(shop.address, r'^(East|West|North|South) [A-Za-z ]+ (Street|Avenue) \(example\)$', shop)
             self.assertTrue(40.09 < shop.latitude < 40.13 and -88.26 < shop.longitude < -88.19, shop)
             self.assertTrue(shop.description, shop)
             self.assertIsNotNone(parse_hours(shop.hours), shop)
             self.assertEqual(shop.status, Shop.Status.APPROVED)
         self.assertEqual(len({s.name for s in shops}), 16)
-        self.assertEqual(len({(s.address, s.city) for s in shops}), 16)
+        self.assertEqual(len({(s.latitude, s.longitude) for s in shops}), 16)
 
     def test_saved_hours_can_be_edited_on_the_shop_form(self):
         for shop in seed('seed_showcase'):
