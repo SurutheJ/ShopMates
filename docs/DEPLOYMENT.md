@@ -2,6 +2,20 @@
 
 Notes from an earlier Django project deployed on PythonAnywhere with Google OAuth. Each item was a real problem there. ShopMates has not been deployed yet, so re-check each one.
 
+## Render (chosen host, 2026-11-30)
+
+Render replaces PythonAnywhere as the plan. The sections below about PythonAnywhere are kept for reference.
+
+1. In Render: New, Blueprint, pick this repository. `render.yaml` creates a free web service and a free Postgres database.
+2. When asked, type `AI_API_KEY`, the Google values (or leave empty) and the three `DJANGO_SUPERUSER_*` values. Use a strong password. Nothing secret goes in the repo.
+3. `build.sh` collects static files, migrates, creates the cache table and makes the admin user.
+4. New shops need approval: sign in at `/admin/` with that user.
+5. In Google Cloud add `https://<service>.onrender.com/accounts/google/login/callback/` as a redirect URI.
+
+Limits of the free plan: the site sleeps after 15 idle minutes and takes about a minute to wake; local files are lost on restart (that is why the database is Postgres); the free database expires 30 days after creation, with a 14 day grace period, and is then deleted. There is no shell. `backup_db` is SQLite only.
+
+Never run `seed_demo` or `seed_showcase` on the public site: the demo logins share a published password.
+
 ## Settings
 
 Split settings into `base.py`, `dev.py`, `prod.py`. `manage.py` defaults to dev. Production is selected in the host's WSGI file.
