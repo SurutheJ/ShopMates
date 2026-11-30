@@ -87,7 +87,7 @@ Set these in `.env`. Never commit it. `.env.example` lists them all.
 | `AI_API_MODEL`, `AI_API_BASE_URL` | Model and endpoint. Defaults are in `.env.example`. |
 | `AI_EMBEDDING_MODEL` | Compares shop descriptions for Radar. After seeding with a key, run `python manage.py embed_shops`. |
 | `RADAR_OSM_ENABLED` | `False` stops Deal Radar from looking up nearby places on OpenStreetMap. |
-| `RADAR_LIMIT_PER_DAY` | Deal Radar views per user per day. Default 30. |
+| `RADAR_LIMIT_PER_DAY` | Deal Radar views per user per day. Default 200. |
 
 ## Using the AI features
 

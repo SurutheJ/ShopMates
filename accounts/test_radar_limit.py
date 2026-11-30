@@ -1,4 +1,4 @@
-"""Deal Radar's limit of 30 views per user per day, and the log it is counted from."""
+"""Deal Radar's limit of 200 views per user per day, and the log it is counted from."""
 from datetime import timedelta
 
 from django.conf import settings
@@ -32,7 +32,7 @@ class RadarLimitTests(DealTestCase):
                 AIRequestLog.objects.filter(pk=row.pk).update(created_at=when)
 
     def test_the_limit_is_30_a_day(self):
-        self.assertEqual(settings.RADAR_LIMIT_PER_DAY, 30)
+        self.assertEqual(settings.RADAR_LIMIT_PER_DAY, 200)
 
     def test_each_view_is_logged_with_who_what_and_how_long(self):
         self.get()

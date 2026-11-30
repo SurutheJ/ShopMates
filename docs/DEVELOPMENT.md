@@ -88,7 +88,7 @@ scripts/             check_targets.py (tap targets), load_test.py
 | `AI_API_KEY`, `AI_API_MODEL`, `AI_API_BASE_URL` | empty, `gemini-3.1-flash-lite`, Google's `v1beta/openai/` address | Live model; empty uses the built-in fallback |
 | `AI_EMBEDDING_MODEL` | `gemini-embedding-001` | Compares shop descriptions for Radar; run `python manage.py embed_shops` for shops not saved since |
 | `RADAR_OSM_ENABLED` | on | Radar has the browser look up nearby places on OpenStreetMap; off shows ShopMates shops only |
-| `RADAR_LIMIT_PER_DAY` | 30 | Radar views per user before it is blocked until midnight Central |
+| `RADAR_LIMIT_PER_DAY` | 200 | Radar views per user before it is blocked until midnight Central |
 
 ## Known limits
 

@@ -218,7 +218,7 @@ AI_DRAFT_LIMIT_PER_HOUR = env_int('AI_DRAFT_LIMIT_PER_HOUR', 10)  # per user
 RADAR_OSM_ENABLED = env_bool('RADAR_OSM_ENABLED', True)
 RADAR_OSM_URL = 'https://overpass-api.de/api/interpreter'
 RADAR_PLACES_LIMIT_PER_HOUR = env_int('RADAR_PLACES_LIMIT_PER_HOUR', 60)  # replies saved per user
-RADAR_LIMIT_PER_DAY = env_int('RADAR_LIMIT_PER_DAY', 30)  # Radar views per user; the day starts at midnight Central
+RADAR_LIMIT_PER_DAY = env_int('RADAR_LIMIT_PER_DAY', 200)  # Radar views per user; the day starts at midnight Central
 
 # Address search on the shop form (accounts/geocode.py). The service is free and needs no key.
 ADDRESS_SEARCH_URL = 'https://photon.komoot.io/api/'                  # suggestions while typing
