@@ -81,7 +81,7 @@ scripts/             check_targets.py (tap targets), load_test.py
 | Variable | Default | Meaning |
 |---|---|---|
 | `SHOPS_AUTO_APPROVE` | on in dev, off in prod | New shops approved automatically |
-| `STATS_MIN_GROUP` | 5 | Public stats hide a category with fewer shops |
+| `STATS_MIN_GROUP` | 5 | The admin stats hide a category with fewer shops |
 | `DEAL_RESPONSE_DAYS` | 7 | Time to answer a proposal before it expires |
 | `DISCOUNT_MAX_PERCENT` | 50 | Largest allowed discount |
 | `VOUCHER_TTL_HOURS` | 24 | How long a customer code stays valid |

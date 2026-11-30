@@ -1,7 +1,7 @@
 """The app-wide totals are for the site admin. A shop owner sees only their own figures."""
 from django.urls import reverse
 
-from .helpers import DealTestCase, make_user
+from .helpers import DealTestCase, make_admin, make_user
 
 
 class StatsAdminOnlyTests(DealTestCase):
@@ -30,3 +30,16 @@ class StatsAdminOnlyTests(DealTestCase):
     def test_nobody_else_is_offered_a_stats_link(self):
         self.client.force_login(make_user('newcomer'))
         self.assertNotIn(f'href="{reverse("deals:stats")}"', self.client.get(reverse('home')).content.decode())
+
+
+class StatsApiAdminOnlyTests(DealTestCase):
+    def test_the_totals_api_is_for_the_admin_only(self):
+        url = reverse('deals:api_stats')
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.client.force_login(self.cafe_owner)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(make_admin())
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('totals', response.json())
+        self.assertNotIn('Access-Control-Allow-Origin', response)

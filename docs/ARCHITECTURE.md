@@ -68,7 +68,7 @@ Where the rules live: `deals/services.py` holds every state change, voucher issu
 
 | Endpoint | Access | Returns |
 |---|---|---|
-| `GET /api/stats/` | Public | Anonymized aggregates, for example average redemption rate by shop category. Hide any group with fewer than 5 shops (P5). No shop names or addresses. |
+| `GET /api/stats/` | Site admin | Anonymized aggregates, for example average redemption rate by shop category. Hide any group with fewer than 5 shops (P5). No shop names or addresses. |
 | `GET /api/deals/` | Login, own shops only | The caller's deals |
 | `GET /api/deals/<id>/redemptions/` | Login, party to the deal | Redemptions with timestamps, no customer data |
 | `POST /deals/fairness/<shop id>/` | Login, owner | Fairness estimate for the proposal form |

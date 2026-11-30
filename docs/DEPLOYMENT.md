@@ -90,7 +90,7 @@ QR codes and voucher links are built from the address the page is opened on. In 
 3. `python manage.py migrate`
 4. `DJANGO_SETTINGS_MODULE=<project>.settings.prod python manage.py collectstatic --noinput`
 5. Reload the web app from the Web tab
-6. Test: home page, login, Google login, a public API, a protected API (expect 401 when logged out), a redemption end to end
+6. Test: home page, login, Google login, the stats API as admin, a protected API (expect 401 when logged out), a redemption end to end
 7. Read the Error log if anything fails
 
 ## Hosting alternatives

@@ -18,7 +18,7 @@ Team 22: Suruthe Jayachandran and Sahithi Madabhushi, equal contributors on the 
 - Negotiation: accept, counter or decline, with a version history
 - Redemption by QR code and staff confirmation, with cap, date and duplicate checks
 - Google sign-in, login and logout, protected pages and per-shop access checks
-- Search and filters on Discover, a deal summary with charts, CSV and JSON export, a public stats API and two private APIs
+- Search and filters on Discover, a deal summary with charts, CSV and JSON export, an admin-only stats API and two private APIs
 
 **AI**
 - Partner match score and Deal Radar (a map of nearby shops, ranked)

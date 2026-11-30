@@ -32,7 +32,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I8 | Two fairness views. The deal summary compares estimated discount cost (redemptions x discount x typical spend) and calls a deal lopsided at 4 or more redemptions and a gap of 40% or more. The proposal calculator estimates profit per shop (redemptions x (margin x ticket - discount)) and calls it lopsided at 25% apart | Thresholds are our guesses. Margin defaults to 50% and is marked "assumed" |
 | I9 | The draft fallback is a rule-based draft with a cap scaled by the spend gap | Shown with the reason AI was not used |
 | I10 | Owners pick their address from search suggestions, which sets latitude and longitude (changed 2026-11-29). Radar uses OpenStreetMap for nearby places | Photon suggests while typing (Nominatim forbids that); Nominatim then gives the exact house for a street-only pick. In a test of 10 Champaign-Urbana addresses on 2026-11-29, three street-only Photon positions were 51, 575 and 958 m from the house Nominatim found. A shop can be saved without a location only while the search is failing |
-| I11 | The public stats API hides any category with fewer than 5 shops | Avoids identifying a shop |
+| I11 | The stats API (admin only since 2026-11-30) hides any category with fewer than 5 shops | Avoids identifying a shop |
 | I12 | Every screen uses the designv2 layout. The old `.legacy` styles are gone (`static/css/base.css` is an empty comment and can be deleted) | Files and results: `docs/STAGE3-REPORT.md`, `docs/STAGE4-REPORT.md` |
 | I13 | The landing page keeps its own wording and has no public-numbers row. Login keeps "Remember Me". There is no Terms and Privacy link (removed 2026-11-29) | To confirm. The Terms and Privacy pages are open question 4 |
 | I14 | The offline state is a banner only, with no service worker | Pages do not work offline |
@@ -48,7 +48,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I24 | The Account tab shows the app-wide anonymous totals in place, and a chart of the owner's own customers and estimated profit by partner with the figures for a chosen shop (changed 2026-11-29) | No extra screen. Per-shop figures cover only the owner's own deals; other shops' numbers stay private. The public stats page is unchanged |
 | I25 | The deal coach's comparison (who sent and paid more, whether it looks fair) is written by the app; the model adds one renewal suggestion, refused if it uses numbers or reports results (changed 2026-11-29) | A live answer named the wrong shop and passed the number check |
 | I26 | Terms and Conditions are linked from the My shop Account tab and need a signed-in user. No consent step at sign-up. A public worked example is at `/demo/` (changed 2026-11-30) | Team choice. Open question 4 still covers data export and deletion |
-| I27 | App-wide totals are for the site admin only: `/stats/` needs an admin account and the Account tab shows only the owner's own figures (changed 2026-11-30, replaces the totals part of I24) | They tell one owner nothing about their own shop. `/api/stats/` stays public for now |
+| I27 | App-wide totals are for the site admin only: `/stats/` needs an admin account and the Account tab shows only the owner's own figures (changed 2026-11-30, replaces the totals part of I24) | They tell one owner nothing about their own shop. `/api/stats/` is admin only too, so the app has no public API for now |
 
 ## Open
 

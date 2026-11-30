@@ -9,7 +9,7 @@ from django.urls import reverse
 from deals import services
 from deals.models import Deal, Redemption
 
-from .helpers import DealTestCase
+from .helpers import DealTestCase, make_admin
 
 # 03:00 UTC on 17 Nov is 9:00 pm on 16 Nov in Chicago (CST, UTC-6).
 MOMENT = datetime(2026, 11, 17, 3, 0, tzinfo=utc_zone.utc)
@@ -38,7 +38,8 @@ class TimezoneTests(DealTestCase):
         data = self.client.get(reverse('deals:api_redemptions', args=[self.deal.pk])).json()
         self.assertEqual(data['results'][0]['confirmed_at'], LOCAL_ISO)
 
-    def test_public_stats_api_timestamp_has_a_chicago_offset(self):
+    def test_stats_api_timestamp_has_a_chicago_offset(self):
+        self.client.force_login(make_admin())
         data = self.client.get(reverse('deals:api_stats')).json()
         self.assertRegex(data['generated_at'], r'-0[56]:00$')
 

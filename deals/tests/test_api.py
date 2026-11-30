@@ -6,15 +6,20 @@ from django.urls import reverse
 from accounts.models import ShopMembership
 from deals import services
 
-from .helpers import DealTestCase, make_shop, make_terms, make_user
+from .helpers import DealTestCase, make_admin, make_shop, make_terms, make_user
 
 
-class PublicStatsApiTests(DealTestCase):
-    def test_stats_is_public_json_with_cors(self):
+class StatsApiTests(DealTestCase):
+    """What the totals contain, read as the site admin. Who may read them is in test_stats_admin_only."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(make_admin())
+
+    def test_stats_is_json(self):
         response = self.client.get(reverse('deals:api_stats'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/json')
-        self.assertEqual(response['Access-Control-Allow-Origin'], '*')
         self.assertEqual(response.json()['totals']['shops'], 2)
 
     def test_small_categories_are_hidden_by_default(self):
