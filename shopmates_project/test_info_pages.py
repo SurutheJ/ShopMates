@@ -82,7 +82,7 @@ class NoRepeatedAccountButtonsTests(TestCase):
         return re.search(r'<header class="topbar">(.*?)</header>', self.client.get(url).content.decode(), re.S).group(1)
 
     def test_top_bar_has_no_log_in_or_sign_up_there(self):
-        for url in (reverse('home'), reverse('account_signup'), reverse('account_login')):
+        for url in (reverse('home'), reverse('account_signup'), reverse('account_login'), '/demo/'):
             top = self.top_bar(url)
             self.assertNotIn(f'href="{reverse("account_login")}"', top, url)
             self.assertNotIn(f'href="{reverse("account_signup")}"', top, url)
@@ -96,3 +96,9 @@ class AuthFormSpacingTests(TestCase):
     def test_fields_on_sign_up_and_log_in_are_spaced_apart(self):
         css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
         self.assertIn('#signup-form,#login-form{display:flex;flex-direction:column;gap:var(--s-3)}', css)
+
+
+class NarrowTopBarTests(TestCase):
+    def test_a_narrow_phone_drops_the_wordmark_when_the_top_bar_has_buttons(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('@media (max-width:389px){.topbar:has(.btn) .wordmark{display:none}}', css)

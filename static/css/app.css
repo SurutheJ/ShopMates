@@ -292,3 +292,6 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 
 /* Sign-up and log-in fields need air between one box and the next label. */
 #signup-form,#login-form{display:flex;flex-direction:column;gap:var(--s-3)}
+
+/* A narrow phone has no room for the wordmark beside two top bar buttons; the logo stays. */
+@media (max-width:389px){.topbar:has(.btn) .wordmark{display:none}}
