@@ -51,6 +51,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I27 | App-wide totals are for the site admin only: `/stats/` needs an admin account and the Account tab shows only the owner's own figures (changed 2026-11-30, replaces the totals part of I24) | They tell one owner nothing about their own shop. `/api/stats/` is admin only too, so the app has no public API for now |
 | I28 | Demo shops are made up and their addresses are a street name with no house number, marked "(example)" (changed 2026-11-30) | A made-up shop must not sit at a real business or home. Real places appear only through Radar, from OpenStreetMap |
 | I29 | The playbook has six Champaign and Urbana passages: districts, streets and the 2026-27 university calendar. Each names its source and they are not used to draft deals (added 2026-11-30) | Local answers with something an owner can check |
+| I30 | A signed-in person without a shop sees a welcome screen (set up a shop, staff note, worked example), not the landing page (added 2026-11-30) | They have already signed up, so the pitch is not useful |
 
 ## Open
 

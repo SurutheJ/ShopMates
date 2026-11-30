@@ -29,9 +29,11 @@ MY_SHOP_TABS = ('profile', 'team', 'results', 'account')
 
 
 def home(request):
-    if request.user.is_authenticated and get_membership(request.user):
+    if not request.user.is_authenticated:
+        return render(request, 'home.html')
+    if get_membership(request.user):
         return redirect('deals:inbox')
-    return render(request, 'home.html')
+    return render(request, 'welcome.html')
 
 
 def _compare_by_meaning(user, shop):
