@@ -30,7 +30,7 @@ Then create the database and (optionally) load demo data:
 .venv/bin/python manage.py runserver
 ```
 
-Open http://localhost:8000/. `seed_showcase` wipes the development database and creates eight shops, owners named `demo_cafe`, `demo_books`, `demo_bakery`, `demo_flowers`, `demo_fit`, `demo_coffee2`, `demo_salon`, `demo_resto`, and a staff user `demo_staff` (works at the bookstore). They share the development-only password `shopmates-demo-1`. The command refuses to run unless `DEBUG` is on. A smaller set is available with `seed_demo`.
+Open http://localhost:8000/. `seed_showcase` wipes the development database and creates 16 made-up shops at Champaign and Urbana addresses (`deals/demo_shops.py`), owners named `demo_cafe`, `demo_books`, `demo_bakery`, `demo_flowers`, `demo_fit`, `demo_coffee2`, `demo_salon`, `demo_resto`, `demo_thread`, `demo_lantern`, `demo_oven`, `demo_maple`, `demo_bloom`, `demo_stillwater`, `demo_hair`, `demo_porch`, and a staff user `demo_staff` (works at the bookstore). They share the development-only password `shopmates-demo-1`. The command refuses to run unless `DEBUG` is on. A smaller set is available with `seed_demo`.
 
 The demo data includes an active cafe and bookstore deal with two weeks of redemptions, a proposal from the bakery waiting on the cafe, and an unsent draft from the flower shop.
 
