@@ -46,6 +46,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I22 | One match score (the Radar formula) on Discover, Radar and the shop page. Both lists are highest first and show no pros or cons; the shop page lists them from fixed rules (changed 2026-11-29) | Two formulas gave different numbers for the same pair. An AI "Why this match?" explanation was tried and dropped: it restated the rules and its offer idea duplicated "Draft with AI". A far shop with a good category fit can rank above a nearer one, because walking counts nothing past 12 minutes |
 | I23 | My shop shows only controls that work. Profile lists what affects matches and estimates and what is missing; staff are managed in the Team tab; a Deals tab shows the owner's own deals and customers (changed 2026-11-29) | Unbuilt controls (pitch and tags, AI usage, reminders, terms, data download, account deletion) looked broken |
 | I24 | The Account tab shows the app-wide anonymous totals in place, and a chart of the owner's own customers and estimated profit by partner with the figures for a chosen shop (changed 2026-11-29) | No extra screen. Per-shop figures cover only the owner's own deals; other shops' numbers stay private. The public stats page is unchanged |
+| I25 | The deal coach's comparison (who sent and paid more, whether it looks fair) is written by the app; the model adds one renewal suggestion, refused if it uses numbers or reports results (changed 2026-11-29) | A live answer named the wrong shop and passed the number check |
 
 ## Open
 

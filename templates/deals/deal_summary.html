@@ -37,7 +37,7 @@
 
     <div class="card" id="coach">
       <h3>Deal coach</h3>
-      <p class="muted sm">Explains the numbers above in plain English. The app computes the numbers; the AI only words them.</p>
+      <p class="muted sm">Compares the numbers above in plain English. The app writes the comparison; the AI adds one suggestion.</p>
       <button type="button" id="coach-btn" class="btn ghost block" data-url="{% url 'deals:coach' deal.pk %}" data-csrf="{{ csrf_token }}">Explain this deal</button>
       <p id="coach-status" class="muted sm" role="status"></p>
       <div id="coach-out" hidden>

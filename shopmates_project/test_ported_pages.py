@@ -2,6 +2,7 @@
 import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -147,6 +148,9 @@ class SummaryAndCardScreenTests(DealTestCase):
         self.assertEqual(len(visible_scrolls(html)), 1)
         self.assertIn('class="btn back"', html)
         self.assertIn('class="tbl"', html)
+        self.assertIn('The app writes the comparison; the AI adds one suggestion.', html)
+        self.assertIn('The comparison is written by the app. The suggestion is written by AI.',
+                      (settings.BASE_DIR / 'static/js/app.js').read_text())
         for ident in ('coach-btn', 'coach-status', 'coach-out', 'coach-text', 'coach-source'):
             self.assertIn(f'id="{ident}"', html)
         self.assertIn('Download CSV', html)

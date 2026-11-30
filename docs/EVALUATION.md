@@ -30,7 +30,7 @@ Data is the `seed_showcase` neighborhood.
 | 7 | Fairness: cafe ($6, 65% margin) and bookstore ($24, 35%), both 10%, cap 50, 2 months | $132.00 and $240.00 by hand, lopsided | Same figures, 45% apart, suggests 17% for the bookstore | 9 | under 1 ms |
 | 8 | Live "Draft with AI", 15 calls in a row | Valid draft each time | 8 valid (0.9 to 5.3 s, median 1.1 s), 7 HTTP 429 quota errors that fell back to the built-in draft | 6 | 1.1 s median |
 
-Other results: retrieval on 20 labelled questions (14 development, 6 held-out) is under improvement 1. Guardrail cases: 9 of 9 handled correctly. Of the 8 live drafts that succeeded, all passed the number check. Full suite: 479 tests passing.
+Other results: retrieval on 20 labelled questions (14 development, 6 held-out) is under improvement 1. Guardrail cases: 9 of 9 handled correctly. Of the 8 live drafts that succeeded, all passed the number check. Row 3 shows the coach wording before the 2026-11-29 fix in failure 3. Full suite: 479 tests passing.
 
 ## Failure analysis
 
@@ -45,11 +45,12 @@ Other results: retrieval on 20 labelled questions (14 development, 6 held-out) i
 - Why: the fallback was a fixed template.
 - Impact: the bookstore's worst case was 50 x 10% x $24 = $120 in discounts against $45 for the cafe.
 
-**3. The coach number check is blunt (not fixed).**
-- What failed: "Renew for 30 days with a cap of 20" is rejected because 30 and 20 were not among the numbers the app computed. A reply with the right numbers and the wrong conclusion would pass.
-- Why: the check compares digits and cannot read meaning.
-- Impact: some good replies fall back to the plainer template, and a wrong conclusion could be shown labelled as AI.
-- Improvement: pass the renewal numbers to the model as facts it may cite, and check which shop goes with which number.
+**3. The coach could name the wrong shop (fixed 2026-11-29).**
+- What failed: a live answer for the cafe/books deal said Pageturner Books sent more customers, when Green Street Cafe sent 15 and Pageturner 3. It used only computed numbers, so the number check passed it. The same check also rejected sensible replies such as "Renew for 30 days with a cap of 20".
+- Why: the check compared digits and could not read meaning.
+- Impact: a wrong conclusion was shown labelled as AI.
+- Fix: the app now writes who sent more, who paid more in discounts and whether it looks fair. The model adds one suggestion, which is refused if it contains digits, field names or words that report results. Covered by `DealCoachTests`, including the wrong answer seen live.
+- Limits: not yet re-run against the live model. The wording rules are a filter, so an unhelpful or oddly worded suggestion can still pass, and some harmless ones may be refused.
 
 **4. Live quota and wording (open).**
 - What failed: 7 of 15 quick draft calls got HTTP 429, and one draft's message said "20% off drinks and 10% off books" while the checked discount was 15.

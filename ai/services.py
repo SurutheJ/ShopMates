@@ -122,7 +122,12 @@ def _fallback(proposer, recipient, today, reason):
 # Deal coach: explain the balance of a running deal and suggest a renewal
 # ---------------------------------------------------------------------------
 
-EXPLANATION_MAX = 500
+SUGGESTION_MAX = 300
+# A "suggestion" that says what happened could contradict the figures, as one live answer did (it named the
+# wrong shop as sending more). The app states the results itself, so these are refused: words that report or
+# judge results, "more/fewer/less ... than", and underscores (field names leaking into the text).
+_CLAIM = re.compile(r'\b(sent|received|paid|brought|drew|gained|got|lopsided|unfair|balanced)\b'
+                    r'|\b(more|fewer|less)\b[^.!?]*\bthan\b|_', re.IGNORECASE)
 _NUMBER = re.compile(r'\d+(?:\.\d+)?')
 
 
@@ -166,81 +171,82 @@ def suggest_renewal(summary):
             'duration_days': days, 'perk': perk}
 
 
-def _allowed_numbers(facts):
-    allowed = set()
-
-    def add(value):
-        if isinstance(value, bool):
-            return
-        if isinstance(value, (int, float)):
-            allowed.add(round(float(value), 2))
-        elif isinstance(value, dict):
-            for v in value.values():
-                add(v)
-        elif isinstance(value, list):
-            for v in value:
-                add(v)
-
-    add(facts)
-    return allowed
-
-
 def _numbers_in(text):
     return {round(float(n), 2) for n in _NUMBER.findall(text)}
 
 
-def _fallback_explanation(facts):
-    a, b = facts['shops']
+def _comparison(facts):
+    """Who sent more, who paid more in discounts and whether that looks fair. Written here, never by the model."""
     if facts['total_redemptions'] == 0:
-        return 'No customers have redeemed this deal yet. Check back after a few redemptions.'
-    sent_gap = abs(a['customers_sent'] - b['customers_sent'])
-    more, less = (a, b) if a['customers_sent'] >= b['customers_sent'] else (b, a)
-    text = (f"{a['name']} sent {a['customers_sent']} customers and {b['name']} sent "
-            f"{b['customers_sent']}. Estimated discount cost: {a['name']} ${a['discount_cost_usd']:.2f}, "
-            f"{b['name']} ${b['discount_cost_usd']:.2f}.")
-    if facts['lopsided']:
-        text += (f" {more['name']} is sending {sent_gap} more customers than {less['name']}, "
-                 f"so consider a renewal with a higher cap and a small perk from {less['name']}.")
-    elif facts['total_redemptions'] < 4:
-        text += ' It is too early to judge fairness.'
+        return 'No customers have redeemed this deal yet.'
+    a, b = facts['shops']
+    if a['customers_sent'] == b['customers_sent']:
+        sent = f"{a['name']} and {b['name']} each sent the same number of customers: {a['customers_sent']}."
     else:
-        text += ' The exchange looks balanced.'
-    return text
+        more, less = sorted((a, b), key=lambda s: -s['customers_sent'])
+        sent = (f"{more['name']} sent more customers than {less['name']}: "
+                f"{more['customers_sent']} against {less['customers_sent']}.")
+    if a['discount_cost_usd'] == b['discount_cost_usd']:
+        paid = f"Each gave ${a['discount_cost_usd']:.2f} in discounts."
+    else:
+        high, low = sorted((a, b), key=lambda s: -s['discount_cost_usd'])
+        paid = (f"{high['name']} paid more in discounts: ${high['discount_cost_usd']:.2f} "
+                f"against ${low['discount_cost_usd']:.2f}.")
+    if facts['lopsided']:
+        verdict = 'The exchange looks lopsided.'
+    elif facts['total_redemptions'] < 4:
+        verdict = 'It is too early to judge fairness.'
+    else:
+        verdict = 'The exchange looks balanced.'
+    return f'{sent} {paid} {verdict}'
+
+
+def _fallback_suggestion(facts):
+    if facts['total_redemptions'] == 0:
+        return 'Check back after a few redemptions.'
+    if facts['lopsided']:
+        fewer = min(facts['shops'], key=lambda s: s['customers_sent'])
+        return f"For a renewal, consider a higher cap and a small perk from {fewer['name']}."
+    if facts['total_redemptions'] < 4:
+        return 'Let it run a little longer before changing the terms.'
+    return 'For a renewal, you could keep the same terms.'
 
 
 def explain_balance(summary, client='default'):
     """
     Returns {'source': 'ai' | 'fallback', 'reason', 'explanation', 'renewal', 'facts'}.
 
-    The model only words the explanation. Any number it writes must appear in
-    the facts the app computed, otherwise the explanation is rejected and a
-    templated one is used instead.
+    The explanation opens with a comparison written by the app (see _comparison), so it can not name
+    the wrong shop. The model only adds one suggestion for a renewal; it is refused when it uses a
+    number or reports on the results, and a built-in suggestion takes its place.
     """
     if client == 'default':
         client = default_client()
     facts = balance_facts(summary)
-    renewal = suggest_renewal(summary)
-    result = {'facts': facts, 'renewal': renewal}
+    comparison = _comparison(facts)
+    result = {'facts': facts, 'renewal': suggest_renewal(summary)}
 
     reason = 'AI is not configured.'
     if client is not None:
         try:
             raw = client.generate_json(build_balance_prompt(facts))
-            text = str(raw.get('explanation', '')).strip()
-            if not text:
-                raise ValueError('empty explanation')
-            stray = _numbers_in(text) - _allowed_numbers(facts)
-            if stray:
-                raise ValueError('it used numbers the app did not compute')
-            return {**result, 'source': 'ai', 'reason': '', 'explanation': text[:EXPLANATION_MAX]}
+            text = raw.get('suggestion')
+            text = ' '.join(text.split()) if isinstance(text, str) else ''
+            if not 0 < len(text) <= SUGGESTION_MAX:
+                raise ValueError('it was empty or too long')
+            if _NUMBER.search(text):
+                raise ValueError('it used numbers, which only the app may state')
+            if _CLAIM.search(text):
+                raise ValueError('it reported on the results, which only the app may state')
+            return {**result, 'source': 'ai', 'reason': '', 'explanation': f'{comparison} Suggestion: {text}'}
         except AIError as exc:
             reason = str(exc)
             logger.warning('coach used the fallback: %s', reason)
         except (ValueError, AttributeError) as exc:
-            reason = f'The AI explanation was rejected ({exc}).'
+            reason = f'The AI suggestion was rejected ({exc}).'
             logger.warning('coach used the fallback: %s', reason)
     return {**result, 'source': 'fallback', 'reason': reason,
-            'explanation': _fallback_explanation(facts)}
+            'explanation': f'{comparison} {_fallback_suggestion(facts)}'}
 
 
 # ---------------------------------------------------------------------------

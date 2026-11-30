@@ -9,7 +9,7 @@ The features below are the smart parts of the app. Where a plain rule does the j
 | Fairness calculator | Propose a deal, step 4 | Decimal arithmetic on ticket size, margin, discount and cap | No |
 | Playbook retrieval | Playbook, draft prompt | TF-IDF and cosine similarity over 14 written passages | No |
 | Draft with AI | Propose a deal | Retrieve passages, model returns JSON, Python validates | Yes, optional |
-| Deal coach | Deal summary | Model words numbers the app computed, numbers are checked | Yes, optional |
+| Deal coach | Deal summary | The app writes who sent and paid more; the model adds one suggestion, refused if it uses numbers or reports results | Yes, optional |
 | Playbook answer | Playbook | Model answers from retrieved passages and must cite them | Yes, optional |
 
 With no `AI_API_KEY`, every feature still works through a built-in fallback and the screen says so.
@@ -30,7 +30,7 @@ Click -> Django view (login required, rate limited)
   -> ai/client.py: one HTTPS call, 15 s timeout, JSON only
   -> check the result in Python
        draft:  the same DealTermsForm that checks typed input, plus a number check on the text
-       coach:  every number in the text must be one the app computed
+       coach:  the app writes the comparison; a suggestion with digits or claims about results is refused
        answer: every cited passage must be one that was retrieved
   -> any failure: built-in fallback and a plain reason on screen
   -> the owner reviews and edits. Nothing is sent to another shop automatically.
@@ -55,7 +55,7 @@ Click -> Django view (login required, rate limited)
 
 - Live Gemini output was tried locally only. On the free tier, 7 of 15 quick back-to-back draft calls got HTTP 429 (quota). The fallback handled all of them.
 - The live model's message text can disagree with the checked fields (one draft said "20% off drinks and 10% off books" while the checked discount was 15). Python checks fields and numbers, not meaning.
-- The coach number check catches invented numbers but not wrong conclusions.
+- The coach's suggestion is filtered by wording rules, so an unhelpful idea can still be shown. The comparison above it is written by the app.
 - Retrieval missed 2 of 6 held-out questions.
 - A real Overpass request from Radar has not been made yet; tests patch the network.
 - OpenStreetMap does not return fitness studios with the query we use.

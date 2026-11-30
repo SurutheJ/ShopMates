@@ -53,24 +53,70 @@ class DealCoachTests(DealTestCase):
         self.redeem_once(deal, self.books, self.cafe_owner)
         return services.summary(deal)
 
-    def test_valid_explanation_is_accepted(self):
-        summary = self.lopsided_summary()
-        text = 'Green Cafe sent 5 customers and Pageturner sent 1, so it looks lopsided.'
-        result = explain_balance(summary, client=FakeClient({'explanation': text}))
-        self.assertEqual(result['source'], 'ai')
-        self.assertEqual(result['explanation'], text)
+    # cafe sent 5, bookstore 1. Discounts at 10%: cafe served 1 x $10 = $1.00, bookstore served 5 x $20 = $10.00.
+    COMPARISON = ('Green Cafe sent more customers than Pageturner: 5 against 1. '
+                  'Pageturner paid more in discounts: $10.00 against $1.00. The exchange looks lopsided.')
 
-    def test_numbers_the_app_did_not_compute_are_rejected(self):
-        summary = self.lopsided_summary()
-        result = explain_balance(summary, client=FakeClient({'explanation': 'Green Cafe sent 97 customers.'}))
+    def explain(self, suggestion, summary=None):
+        return explain_balance(summary or self.lopsided_summary(), client=FakeClient({'suggestion': suggestion}))
+
+    def test_the_app_writes_the_comparison_and_the_ai_adds_a_suggestion(self):
+        text = 'Add a small free bookmark for cafe guests.'
+        result = self.explain(text)
+        self.assertEqual(result['source'], 'ai')
+        self.assertEqual(result['explanation'], f'{self.COMPARISON} Suggestion: {text}')
+
+    def test_without_ai_the_comparison_is_the_same(self):
+        result = explain_balance(self.lopsided_summary(), client=None)
+        self.assertTrue(result['explanation'].startswith(self.COMPARISON + ' For a renewal'), result['explanation'])
+        self.assertIn('perk from Pageturner', result['explanation'])
+
+    def test_the_wrong_shop_answer_seen_live_can_not_reach_the_screen(self):
+        # 29 Nov: the model said the shop that sent fewer had sent more, and the old number check passed it.
+        wrong = 'Pageturner sent more customers to the cafe, so adjust the discount_percent.'
+        with self.assertLogs('ai', 'WARNING'):
+            result = self.explain(wrong)
         self.assertEqual(result['source'], 'fallback')
-        self.assertIn('numbers', result['reason'])
-        self.assertNotIn('97', result['explanation'])
+        self.assertNotIn('Pageturner sent more', result['explanation'])
+        self.assertTrue(result['explanation'].startswith(self.COMPARISON))
+
+    def test_a_suggestion_that_states_results_numbers_or_field_names_is_rejected(self):
+        summary = self.lopsided_summary()
+        for text in ('Pageturner brought in most people, so keep it.', 'The cafe paid less than the bookstore.',
+                     'This deal looks unfair, so change it.', 'The deal is balanced.', 'Green Cafe received fewer visitors.',
+                     'Pageturner drew more readers than expected.', 'Adjust the discount_percent next time.',
+                     'Raise the cap to 40.', 'Green Cafe sent 97 customers.', 'x' * 301):
+            with self.assertLogs('ai', 'WARNING'):
+                result = self.explain(text, summary)
+            self.assertEqual(result['source'], 'fallback', text)
+            self.assertNotIn(text, result['explanation'])
+            self.assertIn('The AI suggestion was rejected', result['reason'])
+
+    def test_ordinary_suggestions_are_accepted(self):
+        summary = self.lopsided_summary()
+        for text in ('Raise the cap and ask the bookstore to promote the cafe more often.',
+                     'Try a weekend bundle so both shops can send more people.',
+                     'Ask Pageturner to place your card by the till.'):
+            self.assertEqual(self.explain(text, summary)['source'], 'ai', text)
+
+    def test_the_model_is_told_to_leave_the_comparison_to_the_app(self):
+        client = FakeClient({'suggestion': 'Add a bookmark.'})
+        explain_balance(self.lopsided_summary(), client=client)
+        for words in ('Do not say what either shop sent, received or paid', 'Do not compare the shops', '"suggestion"'):
+            self.assertIn(words, client.prompts[0])
+
+    def test_equal_and_early_results_are_said_plainly(self):
+        deal = self.active_deal()
+        self.redeem_once(deal, self.cafe, self.books_owner)
+        self.redeem_once(deal, self.books, self.cafe_owner)
+        text = explain_balance(services.summary(deal), client=None)['explanation']
+        self.assertTrue(text.startswith('Green Cafe and Pageturner each sent the same number of customers: 1. '), text)
+        self.assertIn('It is too early to judge fairness.', text)
 
     def test_failures_fall_back_with_a_reason(self):
         summary = self.lopsided_summary()
-        for client in (FakeClient(error=AIError('down')), FakeClient({'explanation': ''}),
-                       FakeClient({'nope': 1}), None):
+        for client in (FakeClient(error=AIError('down')), FakeClient({'suggestion': ''}),
+                       FakeClient({'explanation': 'old shape'}), FakeClient({'suggestion': ['a']}), None):
             result = explain_balance(summary, client=client)
             self.assertEqual(result['source'], 'fallback')
             self.assertTrue(result['explanation'])

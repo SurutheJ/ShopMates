@@ -383,7 +383,7 @@
           setStatus(coachStatus, '');
           document.getElementById('coach-text').textContent = res.data.explanation;
           document.getElementById('coach-source').textContent = res.data.source === 'ai'
-            ? 'Written by AI from numbers the app computed. Numbers were checked.'
+            ? 'The comparison is written by the app. The suggestion is written by AI.'
             : 'Built-in explanation (' + res.data.reason + ')';
           document.getElementById('coach-out').hidden = false;
         })
