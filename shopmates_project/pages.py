@@ -1,11 +1,13 @@
-"""Public information pages: Terms and Conditions, and one worked example of a deal."""
+"""Information pages: Terms and Conditions (signed in) and one worked example of a deal (public)."""
 from decimal import Decimal
 
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
 from deals.fairness import fairness
 
 
+@login_required
 def terms(request):
     return render(request, 'terms.html')
 

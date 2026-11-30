@@ -287,5 +287,5 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 
 /* Smooth jumps inside the one scroll region, for people who have not asked for less motion. */
 @media (prefers-reduced-motion:no-preference){.scroll{scroll-behavior:smooth}}
-#s-demo .card,#s-demo .chips,#s-demo .callout,#s-terms .callout{flex:none}   /* a scrolling column must not squeeze them */
+#s-demo .card,#s-demo .chips,#s-demo .callout{flex:none}   /* a scrolling column must not squeeze them */
 #s-demo .card{display:flex;flex-direction:column;gap:var(--s-3)}

@@ -9,22 +9,32 @@ from deals.tests.helpers import make_shop, make_user
 
 
 class TermsPageTests(PortedScreenMixin, TestCase):
-    def test_terms_are_public_and_say_they_were_not_reviewed_by_a_lawyer(self):
+    def sign_in_owner(self):
+        owner = make_user('owner')
+        make_shop('Cafe', owner)
+        self.client.force_login(owner)
+
+    def test_terms_need_a_signed_in_user(self):
+        response = self.client.get('/terms/')
+        self.assertRedirects(response, f"{reverse('account_login')}?next=/terms/")
+
+    def test_terms_carry_no_class_project_or_lawyer_note(self):
+        self.sign_in_owner()
         html = self.page('/terms/')
         self.assert_ported(html)
         self.assertIn('<h1>Terms and Conditions</h1>', html)
-        self.assertIn('not been reviewed by a lawyer', html)
+        for words in ('class project', 'INFO 490', 'lawyer'):
+            self.assertNotIn(words, html)
 
     def test_terms_name_every_outside_service_that_receives_data(self):
+        self.sign_in_owner()
         html = self.page('/terms/')
         for service in ('Gemini', 'Photon', 'Nominatim', 'OpenStreetMap', 'Google', 'Render'):
             self.assertIn(service, html)
 
-    def test_my_shop_account_tab_and_the_landing_page_link_to_the_terms(self):
-        self.assertIn('href="/terms/"', self.page(reverse('home')))
-        owner = make_user('owner')
-        make_shop('Cafe', owner)
-        self.client.force_login(owner)
+    def test_the_only_link_is_on_the_my_shop_account_tab(self):
+        self.assertNotIn('/terms/', self.page(reverse('home')))
+        self.sign_in_owner()
         html = self.page(reverse('accounts:shop_edit') + '?tab=account')
         self.assertIn('href="/terms/"', html)
 
