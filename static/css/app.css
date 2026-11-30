@@ -289,3 +289,6 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 @media (prefers-reduced-motion:no-preference){.scroll{scroll-behavior:smooth}}
 #s-demo .card,#s-demo .chips,#s-demo .callout{flex:none}   /* a scrolling column must not squeeze them */
 #s-demo .card{display:flex;flex-direction:column;gap:var(--s-3)}
+
+/* Sign-up and log-in fields need air between one box and the next label. */
+#signup-form,#login-form{display:flex;flex-direction:column;gap:var(--s-3)}

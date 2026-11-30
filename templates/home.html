@@ -3,6 +3,9 @@
 {% block title %}Neighboring shops promote each other{% endblock %}
 
 {# designv2 "landing". The design's public numbers row is not built (it would need a stats query on this page). #}
+{# The page has its own Log in and Sign up controls, so the top bar does not repeat them. #}
+{% block topbar_actions %}{% endblock %}
+
 {% block screen %}
 <section class="screen narrow active" id="s-landing">
   <div class="scroll">
@@ -24,7 +27,7 @@
       <a class="btn block" href="{% url 'accounts:shop_create' %}">Set up your shop</a>
     {% else %}
       <a class="btn ghost" href="{% url 'account_login' %}">Log in</a>
-      <a class="btn" href="{% url 'account_signup' %}">Create account</a>
+      <a class="btn" href="{% url 'account_signup' %}">Sign up</a>
     {% endif %}
   </div>
 </section>

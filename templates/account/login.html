@@ -3,6 +3,9 @@
 {% block title %}Log in{% endblock %}
 
 {# designv2 "login" screen. Google first (when configured), then the form; the Log in button is pinned. #}
+{# The page has its own Log in and Sign up controls, so the top bar does not repeat them. #}
+{% block topbar_actions %}{% endblock %}
+
 {% block screen %}
 <section class="screen narrow active" id="s-login">
   <div class="scroll">

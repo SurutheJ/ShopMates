@@ -3,6 +3,9 @@
 {% block title %}Sign up{% endblock %}
 
 {# designv2 "signup" screen. The design's consent box is left out: the team chose not to ask for consent at sign-up. #}
+{# The page has its own Log in and Sign up controls, so the top bar does not repeat them. #}
+{% block topbar_actions %}{% endblock %}
+
 {% block screen %}
 <section class="screen narrow active" id="s-signup">
   <div class="scroll">

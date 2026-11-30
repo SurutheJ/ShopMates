@@ -1,4 +1,6 @@
 """The Terms and Conditions page, the worked example at /demo/, and smooth scrolling."""
+import re
+
 from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
@@ -71,3 +73,26 @@ class SmoothScrollTests(TestCase):
     def test_the_scroll_region_is_smooth_only_for_people_who_allow_motion(self):
         css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
         self.assertIn('@media (prefers-reduced-motion:no-preference){.scroll{scroll-behavior:smooth}}', css)
+
+
+class NoRepeatedAccountButtonsTests(TestCase):
+    """The landing, sign-up and log-in pages have their own buttons, so the top bar does not repeat them."""
+
+    def top_bar(self, url):
+        return re.search(r'<header class="topbar">(.*?)</header>', self.client.get(url).content.decode(), re.S).group(1)
+
+    def test_top_bar_has_no_log_in_or_sign_up_there(self):
+        for url in (reverse('home'), reverse('account_signup'), reverse('account_login')):
+            top = self.top_bar(url)
+            self.assertNotIn(f'href="{reverse("account_login")}"', top, url)
+            self.assertNotIn(f'href="{reverse("account_signup")}"', top, url)
+
+    def test_the_landing_button_is_short_enough_for_one_line(self):
+        html = self.client.get(reverse('home')).content.decode()
+        self.assertIn(f'<a class="btn" href="{reverse("account_signup")}">Sign up</a>', html)
+
+
+class AuthFormSpacingTests(TestCase):
+    def test_fields_on_sign_up_and_log_in_are_spaced_apart(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('#signup-form,#login-form{display:flex;flex-direction:column;gap:var(--s-3)}', css)
