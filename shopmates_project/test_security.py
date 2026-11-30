@@ -46,7 +46,7 @@ class NoInlineScriptTests(DealTestCase):
     def test_public_pages(self):
         deal = self.active_deal()
         voucher = services.issue_voucher(deal, self.cafe)
-        for url in (reverse('home'), reverse('deals:stats'), reverse('account_login'), reverse('account_signup'),
+        for url in (reverse('home'), reverse('account_login'), reverse('account_signup'),
                     reverse('deals:voucher_start', args=[deal.proposer_token]),
                     reverse('deals:voucher_show', args=[voucher.code])):
             self.assert_no_inline_script(url)
@@ -56,7 +56,7 @@ class NoInlineScriptTests(DealTestCase):
         self.client.force_login(self.cafe_owner)
         for url in (reverse('deals:inbox'), reverse('accounts:discover'), self.books.get_absolute_url(),
                     deal.get_absolute_url(), reverse('deals:summary', args=[deal.pk]), reverse('deals:playbook'),
-                    reverse('deals:redeem'), reverse('accounts:shop_edit'), reverse('accounts:shop_staff'),
+                    reverse('deals:redeem'), reverse('accounts:shop_edit'),
                     reverse('deals:new', args=[self.books.pk])):
             self.assert_no_inline_script(url)
 

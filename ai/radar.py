@@ -1,14 +1,15 @@
 """
 Deal Radar: rank the shops within walking distance by how good a partner each would be.
 
-Score (0-100) = 100 x (45% fit + 30% walk + 25% hours). Everything is plain
+Score (0-100) = 100 x (45% fit + 30% walk + 25% hours). Everything here is
 arithmetic on the shops it is given: no model call, no network, no
 randomness, so the same shops always give the same list.
 
-Audience similarity compares the two shops' descriptions with TF-IDF, written
-out in plain Python below (TF-IDF: count each word, give rarer words more
-weight, then measure the angle between the two word lists). It is 0.5 when
-either shop has no description.
+Audience similarity compares the two shops' descriptions. When both have stored
+embeddings (numbers from an AI model, fetched earlier by ai/embeddings.py) they
+are compared by meaning. Otherwise it uses TF-IDF, written out in plain Python
+below (count each word, give rarer words more weight, then measure the angle
+between the two word lists). It is 0.5 when either shop has no description.
 
 Hours overlap is the time both shops are open in a week, divided by the open
 time of the shop with fewer hours. It is 0.5 when either shop's hours text
@@ -22,6 +23,7 @@ from collections import Counter
 from accounts.geo import haversine_miles
 from accounts.models import Shop
 
+from . import embeddings
 from .hours import open_minutes, overlap_minutes, parse_hours
 
 WEIGHTS = {'fit': 0.45, 'walk': 0.30, 'hours': 0.25}
@@ -35,20 +37,23 @@ STOP_WORDS = frozenset('the and for with our are you your who that this from hav
 HOURS_UNKNOWN = 0.5          # used when either shop's hours cannot be read
 
 # Our category values mapped to the names used in the prior table; anything else is 'other'.
-_NAMES = {'cafe': 'cafe', 'bookstore': 'books', 'bakery': 'bakery',
-          'fitness': 'gym', 'retail': 'clothing', 'salon': 'salon'}
+_NAMES = {'cafe': 'cafe', 'bookstore': 'books', 'bakery': 'bakery', 'fitness': 'gym',
+          'retail': 'clothing', 'salon': 'salon', 'restaurant': 'restaurant', 'flowers': 'flowers'}
 
 # How well two categories complement each other, 0 to 1. A hand-set, editable
 # assumption (not learned from data). Symmetric: row and column order match.
-_ORDER = ('cafe', 'books', 'bakery', 'gym', 'clothing', 'salon', 'other')
+# The restaurant and flowers values were added on 2026-11-29; the rest are the spec's.
+_ORDER = ('cafe', 'books', 'bakery', 'gym', 'clothing', 'salon', 'other', 'restaurant', 'flowers')
 _PRIOR = {
-    'cafe':     (0.10, 0.90, 0.35, 0.70, 0.60, 0.60, 0.50),
-    'books':    (0.90, 0.10, 0.70, 0.40, 0.60, 0.50, 0.50),
-    'bakery':   (0.35, 0.70, 0.10, 0.50, 0.50, 0.60, 0.50),
-    'gym':      (0.70, 0.40, 0.50, 0.10, 0.70, 0.60, 0.50),
-    'clothing': (0.60, 0.60, 0.50, 0.70, 0.15, 0.80, 0.50),
-    'salon':    (0.60, 0.50, 0.60, 0.60, 0.80, 0.10, 0.50),
-    'other':    (0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.30),
+    'cafe':       (0.10, 0.90, 0.35, 0.70, 0.60, 0.60, 0.50, 0.35, 0.60),
+    'books':      (0.90, 0.10, 0.70, 0.40, 0.60, 0.50, 0.50, 0.70, 0.60),
+    'bakery':     (0.35, 0.70, 0.10, 0.50, 0.50, 0.60, 0.50, 0.50, 0.70),
+    'gym':        (0.70, 0.40, 0.50, 0.10, 0.70, 0.60, 0.50, 0.40, 0.40),
+    'clothing':   (0.60, 0.60, 0.50, 0.70, 0.15, 0.80, 0.50, 0.60, 0.70),
+    'salon':      (0.60, 0.50, 0.60, 0.60, 0.80, 0.10, 0.50, 0.60, 0.70),
+    'other':      (0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50),
+    'restaurant': (0.35, 0.70, 0.50, 0.40, 0.60, 0.60, 0.50, 0.10, 0.80),
+    'flowers':    (0.60, 0.60, 0.70, 0.40, 0.70, 0.70, 0.50, 0.80, 0.10),
 }
 
 
@@ -56,10 +61,10 @@ def tier(score):
     return 'Great' if score >= 80 else 'Good' if score >= 60 else 'Possible'
 
 
-def _fit_words(prior):
+def _fit_words(mine, theirs, prior):
     if prior >= 0.6:
         return 'are complementary'
-    if prior < 0.4:
+    if prior < 0.4 and not mine == theirs == 'other':      # two unlisted businesses need not compete
         return 'compete for the same customers'
     return 'are a neutral fit'
 
@@ -93,10 +98,37 @@ def _audience(a, b, idf):
     return similarity, word
 
 
+word_weights = _idf
+
+
+def walk_minutes(shop, other):
+    """Estimated minutes on foot between two shops, or None when either has no position."""
+    miles = shop.distance_miles_to(other)
+    return None if miles is None else METRES_PER_MILE * miles * STREET_FACTOR / METRES_PER_MINUTE
+
+
+def compare(shop, other, idf):
+    """
+    What two shops have to do with each other apart from distance: the facts behind both the
+    score and the pros and cons (ai/matching.py). `idf` comes from word_weights().
+    """
+    mine, theirs = _NAMES.get(shop.category, 'other'), _NAMES.get(other.category, 'other')
+    meaning = embeddings.similarity(shop, other)
+    similarity, word = _audience(shop, other, idf) if meaning is None else (meaning, '')
+    my_hours, their_hours = parse_hours(shop.hours), parse_hours(other.hours)
+    together, hours = None, HOURS_UNKNOWN
+    if my_hours and their_hours:
+        together = overlap_minutes(my_hours, their_hours)
+        hours = min(1.0, together / min(open_minutes(my_hours), open_minutes(their_hours)))
+    return {'names': (mine, theirs), 'prior': _PRIOR[mine][_ORDER.index(theirs)], 'similarity': similarity,
+            'word': word, 'by_meaning': meaning is not None, 'my_hours': bool(my_hours),
+            'together': together, 'hours': hours}
+
+
 def radar(shop, candidates, radius_m, places=()):
     """
     Returns [{'shop', 'score', 'walk_minutes', 'tier', 'reason', 'hours_note', 'audience_note',
-    'registered', 'place'}, ...] for the candidates within `radius_m` metres (straight line)
+    'by_meaning', 'registered', 'place'}, ...] for the candidates within `radius_m` metres (straight line)
     of `shop`, best score first, ties by name. Shops without coordinates are left out.
 
     `places` are unregistered shops from ai/osm.py. They get the same formula with no
@@ -106,9 +138,7 @@ def radar(shop, candidates, radius_m, places=()):
     if shop.latitude is None or shop.longitude is None:
         return []
     candidates = list(candidates)
-    mine = _NAMES.get(shop.category, 'other')
-    idf = _idf([shop, *candidates])
-    my_hours = parse_hours(shop.hours)
+    idf = word_weights([shop, *candidates])
     unregistered = [(Shop(name=p['name'], category=p['category'], latitude=p['lat'], longitude=p['lon']), p)
                     for p in places]
     results = []
@@ -119,33 +149,33 @@ def radar(shop, candidates, radius_m, places=()):
             shop.latitude, shop.longitude, other.latitude, other.longitude)
         if metres > radius_m:
             continue
-        theirs = _NAMES.get(other.category, 'other')
-        prior = _PRIOR[mine][_ORDER.index(theirs)]
-        walk_minutes = metres * STREET_FACTOR / METRES_PER_MINUTE
-        similarity, word = _audience(shop, other, idf)
+        facts = compare(shop, other, idf)
+        (mine, theirs), prior, similarity = facts['names'], facts['prior'], facts['similarity']
+        walk_minutes_ = metres * STREET_FACTOR / METRES_PER_MINUTE
         fit = prior * (0.5 + 0.5 * (AUDIENCE_UNKNOWN if similarity is None else similarity))
-        walk = max(0.0, 1 - walk_minutes / MAX_WALK_MINUTES)
-        their_hours = parse_hours(other.hours)
-        reason = [f'{round(walk_minutes)} min walk']
-        if my_hours and their_hours:
-            together = overlap_minutes(my_hours, their_hours)
-            hours = min(1.0, together / min(open_minutes(my_hours), open_minutes(their_hours)))
-            hours_note = f'open together {round(together / 60)} h/week'
-            reason.append(hours_note)
+        walk = max(0.0, 1 - walk_minutes_ / MAX_WALK_MINUTES)
+        reason = [f'{round(walk_minutes_)} min walk']
+        if facts['together'] is None:
+            hours_note = 'hours unknown'
         else:
-            hours, hours_note = HOURS_UNKNOWN, 'hours unknown'
-        score = round(100 * (WEIGHTS['fit'] * fit + WEIGHTS['walk'] * walk + WEIGHTS['hours'] * hours))
-        reason.append(f'{mine} + {theirs} {_fit_words(prior)}')
-        if similarity is not None and similarity > 0.5 and word:
-            reason.append(f'both mention {word}')
+            hours_note = f"open together {round(facts['together'] / 60)} h/week"
+            reason.append(hours_note)
+        score = round(100 * (WEIGHTS['fit'] * fit + WEIGHTS['walk'] * walk + WEIGHTS['hours'] * facts['hours']))
+        reason.append(f'{mine} + {theirs} {_fit_words(mine, theirs, prior)}')
+        if similarity is not None and similarity > 0.5:
+            if facts['by_meaning']:
+                reason.append('similar customers')
+            elif facts['word']:
+                reason.append(f"both mention {facts['word']}")
         results.append({
             'shop': other,
             'score': score,
-            'walk_minutes': round(walk_minutes),
+            'walk_minutes': round(walk_minutes_),
             'tier': tier(score),
             'reason': ', '.join(reason),
             'hours_note': hours_note,
             'audience_note': 'not enough info' if similarity is None else '',
+            'by_meaning': facts['by_meaning'],
             'registered': place is None,
             'place': place,
         })

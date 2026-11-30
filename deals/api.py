@@ -1,11 +1,11 @@
 """
 JSON APIs.
 
-  GET /api/stats/                      PUBLIC. Anonymized aggregates only.
+  GET /api/stats/                      Site admin only. Anonymized aggregates.
   GET /api/deals/                      Login. The caller's own shop's deals.
   GET /api/deals/<id>/redemptions/     Login, owner of a party to the deal.
 
-Everything except /api/stats/ returns 401 JSON when logged out.
+All of them return 401 JSON when logged out.
 """
 
 from django.db.models import Q
@@ -20,11 +20,11 @@ from .models import Deal, Redemption
 from .stats import public_stats
 
 
+@api_login_required
 def api_stats(request):
-    response = JsonResponse(public_stats())
-    # Public, read-only data: allow other sites (charts, notebooks) to read it.
-    response['Access-Control-Allow-Origin'] = '*'
-    return response
+    if not request.user.is_staff:
+        return JsonResponse({'error': 'Only a site admin can see these totals.'}, status=403)
+    return JsonResponse(public_stats())
 
 
 def _owner_membership_or_error(request):

@@ -1,0 +1,38 @@
+# Render reads this file ("Blueprint") and creates a free web service and a free Postgres database.
+# Free limits: the site sleeps after 15 idle minutes, and the database is deleted some weeks after
+# creation (30 days plus a grace period). Values marked "sync: false" are typed into Render, never here.
+databases:
+  - name: shopmates-db
+    plan: free
+
+services:
+  - type: web
+    name: shopmates
+    runtime: python
+    plan: free
+    buildCommand: ./build.sh
+    startCommand: gunicorn shopmates_project.wsgi:application
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DJANGO_SETTINGS_MODULE
+        value: shopmates_project.settings.prod
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shopmates-db
+          property: connectionString
+      - key: AI_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false

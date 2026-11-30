@@ -27,7 +27,7 @@ Pilot area: shops near the UIUC campus. We have not yet asked any shop owner, so
 
 ## Major changes from P2-A2
 
-- **Finding partners.** We planned a nearby search backed by a geocoding service. We built Deal Radar instead, which ranks nearby shops on a map using OpenStreetMap data. Address lookup is still open, so owners type coordinates for now.
+- **Finding partners.** We planned a nearby search backed by a geocoding service. We built Deal Radar instead, which ranks nearby shops on a map using OpenStreetMap data. Owners pick their address from search suggestions, which sets the shop's position.
 - **The AI helper.** We planned one helper that drafts proposals and suggests terms. It is now three pieces: a draft, a fairness calculator that is plain arithmetic, and a coach that explains the numbers. The model never produces a number the app relies on.
 - **Fairness in dollars.** It is measured by estimated profit for each shop, and an owner can check it before sending a deal, not only after it ends.
 - **Notifications are on hold.** The inbox is the only place waiting actions show up.

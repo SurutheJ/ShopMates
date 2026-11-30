@@ -12,7 +12,7 @@ Target is PythonAnywhere's free tier (steps and settings in [DEPLOYMENT.md](DEPL
 |---|---|---|
 | CPU | Under one shared vCPU | Plain Django views and SQLite queries. Retrieval takes microseconds. The model runs elsewhere |
 | GPU | None | No local model |
-| RAM | About 256 MB | Django and an in-memory TF-IDF index of 14 passages |
+| RAM | About 256 MB | Django and an in-memory TF-IDF index of 20 passages |
 | Storage | Under 100 MB plus about 4 MB of images and Leaflet | Code, dependencies, SQLite file. No uploads |
 | Database | SQLite for the demo, PostgreSQL for real use | SQLite allows one writer at a time |
 | AI inference | Hosted API | One short call per click |

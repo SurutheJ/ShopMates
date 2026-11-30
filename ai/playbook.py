@@ -93,7 +93,8 @@ def search(query, k=3):
 
 
 def passages_for_pair(proposer, recipient, k=3):
-    """Passages relevant to a pair of shops, used to ground an AI draft."""
+    """Passages relevant to a pair of shops, used to ground an AI draft. Local facts (those with a source) are left out."""
     query = (f'{proposer.get_category_display()} {recipient.get_category_display()} '
              f'{proposer.category} {recipient.category} deal discount cap')
-    return _index().search(query, k=k)
+    found = _index().search(query, k=len(PASSAGES))
+    return [p for p in found if 'source' not in p][:k]

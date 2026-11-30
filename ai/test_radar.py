@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.test import SimpleTestCase
 
 from accounts.forms import ShopForm
@@ -53,10 +55,37 @@ class RadarScoreTests(SimpleTestCase):
         self.assertEqual(r['walk_minutes'], 9)
         self.assertEqual(r['tier'], 'Possible')
 
-    def test_restaurant_and_flowers_count_as_other(self):
-        # other + other prior is 0.30: 100 x (0.45 x 0.225 + 0.30 x 0.8494 + 0.125) = 48.11 -> 48
+    def test_a_restaurant_and_a_flower_shop_have_their_own_values(self):
+        # restaurant + flowers prior is 0.80: fit = 0.80 x 0.75 = 0.600
+        # score = 100 x (0.45 x 0.600 + 0.30 x 0.8494 + 0.125) = 64.98 -> 65
         r = self.one(shop('Diner', 'restaurant'), shop('Petals', 'flowers', lat=40.1110))
-        self.assertEqual(r['score'], 48)
+        self.assertEqual(r['score'], 65)
+        self.assertEqual(r['reason'], '2 min walk, restaurant + flowers are complementary')
+
+    def test_partner_values_for_restaurant_and_flowers_work_in_both_directions(self):
+        # Values for each partner category, next door with nothing else known (agreed 2026-11-29).
+        # With neighbors 0 m apart: score = 100 x (0.45 x prior x 0.75 + 0.30 + 0.125)
+        partners = ('cafe', 'bookstore', 'bakery', 'fitness', 'retail', 'salon', 'other', 'restaurant', 'flowers')
+        agreed = {'restaurant': (0.35, 0.70, 0.50, 0.40, 0.60, 0.60, 0.50, 0.10, 0.80),
+                  'flowers': (0.60, 0.60, 0.70, 0.40, 0.70, 0.70, 0.50, 0.80, 0.10)}
+        for mine, priors in agreed.items():
+            for theirs, prior in zip(partners, priors):
+                expected = round(100 * (0.45 * prior * 0.75 + 0.30 + 0.125))
+                for a, b in ((mine, theirs), (theirs, mine)):
+                    self.assertEqual(self.one(shop('A', a), shop('B', b))['score'], expected, (a, b))
+
+    def test_two_shops_with_no_listed_category_are_not_called_competitors(self):
+        r = self.one(shop('Odd One', 'other'), shop('Odd Two', 'other', lat=40.1110))
+        self.assertEqual(r['reason'], '2 min walk, other + other are a neutral fit')
+
+    def test_the_worked_example_from_the_spec(self):
+        # 160 m apart (0.0014389 deg), both Mon-Fri 8am-6pm, cafe + books prior 0.90, audience similarity 0.60.
+        # fit 0.72, walk 1 - 2.6/12 = 0.783, hours 1.0: 32.4 + 23.5 + 25.0 = 80.9 -> 81
+        mine = shop('Cafe A', 'cafe', hours='Mon-Fri 8am-6pm')
+        other = shop('Bookstore B', 'bookstore', lat=40.1114389, hours='Mon-Fri 8am-6pm')
+        with mock.patch('ai.radar._audience', return_value=(0.60, '')):
+            r = self.one(mine, other)
+        self.assertEqual((r['score'], r['walk_minutes'], r['tier']), (81, 3, 'Great'))
 
     def test_cafe_and_bookstore_that_both_describe_students(self):
         # Words kept (3+ letters, stop words such as "and" and "mostly" dropped), category first:

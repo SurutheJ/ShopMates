@@ -14,20 +14,10 @@ from django.utils import timezone
 
 from accounts.models import Shop, ShopMembership
 from deals import services
+from deals.demo_shops import CORE_SHOPS
 from deals.models import Deal
 
 DEMO_PASSWORD = 'shopmates-demo-1'
-
-SHOPS = [
-    # username, name, category, address, order value, lat, lon
-    ('demo_cafe', 'Green Street Cafe', 'cafe', '610 E Green St', 9, 40.1103, -88.2290),
-    ('demo_books', 'Pageturner Books', 'bookstore', '612 E Green St', 24, 40.1104, -88.2285),
-    ('demo_bakery', 'Rise Bakery', 'bakery', '104 N Walnut St', 8, 40.1169, -88.2434),
-    ('demo_flowers', 'Petal and Stem', 'flowers', '210 W Main St', 30, 40.1175, -88.2440),
-    ('demo_fit', 'Prairie Yoga', 'fitness', '55 E Church St', 15, 40.1150, -88.2400),
-    ('demo_coffee2', 'Daily Grind Coffee', 'cafe', '33 E Springfield Ave', 7, 40.1135, -88.2360),
-]
-
 
 class Command(BaseCommand):
     help = 'Create demo shops, users and deals (development only).'
@@ -37,16 +27,14 @@ class Command(BaseCommand):
             raise CommandError('seed_demo only runs with DEBUG=True.')
         User = get_user_model()
         users, shops = {}, {}
-        for username, name, category, address, order_value, lat, lon in SHOPS:
+        for demo in CORE_SHOPS:
+            username = demo.username
             user, _ = User.objects.get_or_create(
                 username=username, defaults={'email': f'{username}@example.com'})
             user.set_password(DEMO_PASSWORD)
             user.save()
             shop, _ = Shop.objects.get_or_create(
-                name=name,
-                defaults={'category': category, 'address': address, 'typical_order_value': order_value,
-                          'latitude': lat, 'longitude': lon, 'hours': 'Mon-Sat 8am-6pm',
-                          'status': Shop.Status.APPROVED})
+                name=demo.name, defaults={**demo.shop_fields(), 'status': Shop.Status.APPROVED})
             ShopMembership.objects.get_or_create(
                 user=user, shop=shop, defaults={'role': ShopMembership.Role.OWNER})
             users[username], shops[username] = user, shop

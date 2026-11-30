@@ -1,0 +1,65 @@
+{# The owner's own dealings: choose a shop (chip or bar) and what to chart (static/js/app.js). Needs: results #}
+<div class="dealings" data-dealings>
+  <h3>Your dealings</h3>
+  {% if results.partners %}
+    <div class="chips" role="group" aria-label="Shop">
+      <button class="chip" type="button" data-pick="all" aria-pressed="true">All shops</button>
+      {% for p in results.partners %}<button class="chip" type="button" data-pick="{{ p.shop.pk }}" aria-pressed="false">{{ p.shop.name }}</button>{% endfor %}
+    </div>
+    <div class="seg" role="group" aria-label="What to chart">
+      {% for chart in results.charts %}<button type="button" data-metric="{{ chart.key }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ chart.title }}</button>{% endfor %}
+    </div>
+    {% for chart in results.charts %}
+      <div class="card" data-chart="{{ chart.key }}"{% if not forloop.first %} hidden{% endif %}>
+        <ul class="legend" aria-label="{{ chart.title }} by shop">{% for label in chart.legend %}<li><i class="key {% if forloop.first %}a{% else %}b{% endif %}"></i>{{ label }}</li>{% endfor %}</ul>
+        {% for row in chart.rows %}
+          <button class="bar-row" type="button" data-pick="{{ row.shop.pk }}" aria-label="{{ row.shop.name }}{% for bar in row.bars %}, {{ bar.label }} {{ bar.text }}{% endfor %}">
+            <span class="who">{{ row.shop.name }}</span>
+            {% for bar in row.bars %}<span class="bar-line" title="{{ bar.label }}: {{ bar.text }}"><span class="track"><span class="zero" style="left:{{ chart.zero }}%"></span><span class="bar {{ bar.series }}{% if bar.negative %} neg{% endif %}" style="left:{{ bar.left }}%;width:{{ bar.width }}%"></span></span><span class="val">{{ bar.text }}</span></span>{% endfor %}
+          </button>
+        {% endfor %}
+      </div><!-- end chart -->
+    {% endfor %}
+  {% else %}
+    <p class="muted sm">No customers to chart yet. Numbers appear once a deal is running. <a href="{% url 'accounts:discover' %}">Find a neighbor in Discover</a>.</p>
+  {% endif %}
+
+  <div class="card" data-partner-card="all">
+    <h3>All shops</h3>
+    <dl class="kv">
+      <dt>Running deals</dt><dd>{{ results.running }}</dd>
+      <dt>Waiting for an answer</dt><dd>{{ results.waiting }}</dd>
+      <dt>Finished deals</dt><dd>{{ results.finished }}</dd>
+      <dt>Customers you received</dt><dd>{{ results.total.received }}</dd>
+      <dt>Customers you sent</dt><dd>{{ results.total.sent }}</dd>
+      <dt>Your estimated profit</dt><dd>{{ results.total.text.my_profit }}</dd>
+      <dt>Their estimated profit</dt><dd>{{ results.total.text.their_profit }}</dd>
+      <dt>Discounts you gave</dt><dd>{{ results.total.text.my_cost }}</dd>
+    </dl>
+  </div>
+  {% for p in results.partners %}
+    <div class="card" data-partner-card="{{ p.shop.pk }}" hidden>
+      <h3>{{ p.shop.name }}</h3>
+      <dl class="kv">
+        <dt>Running deals</dt><dd>{{ p.running }}</dd>
+        <dt>Finished deals</dt><dd>{{ p.finished }}</dd>
+        <dt>Customers you received</dt><dd>{{ p.received }}</dd>
+        <dt>Customers you sent</dt><dd>{{ p.sent }}</dd>
+        <dt>Your estimated profit</dt><dd>{{ p.text.my_profit }}</dd>
+        <dt>Their estimated profit</dt><dd>{{ p.text.their_profit }}</dd>
+        <dt>Discounts you gave</dt><dd>{{ p.text.my_cost }}</dd>
+      </dl>
+      {% if p.coach %}<a class="btn ghost block has-tag" href="{% url 'deals:summary' p.coach.pk %}">Deal summary coach <span class="badge ai">AI</span></a>
+      {% else %}<a class="btn ghost block" href="{{ p.latest.get_absolute_url }}">Open the deal</a>{% endif %}
+    </div>
+  {% endfor %}
+  {% if results.partners %}
+    <details class="as-table"><summary>Show as table</summary>
+      <div style="overflow-x:auto"><table class="tbl">
+        <thead><tr><th>Shop</th><th>Got</th><th>Sent</th><th>Yours</th><th>Theirs</th></tr></thead>
+        <tbody>{% for p in results.partners %}<tr><td>{{ p.shop.name }}</td><td>{{ p.received }}</td><td>{{ p.sent }}</td><td>{{ p.text.my_profit }}</td><td>{{ p.text.their_profit }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    <p class="xs muted">Profit is an estimate, as in the fairness calculator: each customer served counts once as profit margin times typical order, less the discount.{% if results.margin_assumed %} A 50% margin is assumed for a shop that has not set one.{% endif %}</p>
+  {% endif %}
+</div>

@@ -1,0 +1,1 @@
+<p id="radar-few" class="muted sm"{% if not few_results %} hidden{% endif %}>{% if few_results %}{{ results|length }} shop{{ results|length|pluralize }} within {{ radius }} m.{% if radius < 1000 %} Try a larger radius to see more.{% endif %}{% endif %}</p>

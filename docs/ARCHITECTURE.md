@@ -16,8 +16,9 @@ shopmates/
     client.py               the ONLY file that talks to the LLM provider
     prompts.py              prompt templates
     services.py             draft_deal(), explain_balance(), answer_playbook()
-    matching.py, radar.py   match score and Deal Radar ranking (no model)
-    hours.py, osm.py        opening-hours parser, OpenStreetMap lookup with a 7-day cache
+    radar.py, matching.py   the match score, and the pros and cons on a shop page (arithmetic and rules; no model call)
+    embeddings.py           stored description numbers, so Radar can compare shops by meaning
+    hours.py, osm.py        opening-hours parser, OpenStreetMap replies checked and kept 7 days
   templates/                base.html, partials
   static/                   css, js
   docs/
@@ -42,8 +43,9 @@ erDiagram
 | Model | Key fields | Notes |
 |---|---|---|
 | `User` | extends `AbstractUser` | Custom user model from day one |
-| `Shop` | name, category, address, city, hours, description, typical_order_value, margin_pct, optional latitude/longitude, status | pending, approved, suspended. Dev auto-approves; prod needs an admin. Margin empty means 50% and is marked "assumed" |
-| `OsmQueryCache` | key, payload, fetched_at | Cached OpenStreetMap answers for Radar, 7 days |
+| `Shop` | name, category, address, city, hours (entered as ticked days with one opening and closing time, saved as text), time_zone (for the hours), description, typical_order_value, margin_pct, optional latitude/longitude, embedding (the description as numbers) with a key that retires it when the text or model changes, status | pending, approved, suspended. Dev auto-approves; prod needs an admin. Margin empty means 50% and is marked "assumed" |
+| `OsmQueryCache` | key, payload, fetched_at | Each user's nearby places from OpenStreetMap for Radar, 7 days |
+| `AIRequestLog` | user, feature, source, status, latency_ms, created_at | Counts Radar's daily limit; no prompts or shop data. Read only in admin |
 | `ShopMembership` | user, shop, role (owner/staff) | MVP: one shop per user |
 | `Deal` | proposer, recipient, status, turn, response_deadline, proposer_token, recipient_token | Two UUID tokens, one per shop's QR code |
 | `DealVersion` | deal, number, offer_text, discount_percent, redemption_cap, start_date, end_date, terms, created_by_shop | Newest number is current; one set of terms applies both ways |
@@ -66,7 +68,7 @@ Where the rules live: `deals/services.py` holds every state change, voucher issu
 
 | Endpoint | Access | Returns |
 |---|---|---|
-| `GET /api/stats/` | Public | Anonymized aggregates, for example average redemption rate by shop category. Hide any group with fewer than 5 shops (P5). No shop names or addresses. |
+| `GET /api/stats/` | Site admin | Anonymized aggregates, for example average redemption rate by shop category. Hide any group with fewer than 5 shops (P5). No shop names or addresses. |
 | `GET /api/deals/` | Login, own shops only | The caller's deals |
 | `GET /api/deals/<id>/redemptions/` | Login, party to the deal | Redemptions with timestamps, no customer data |
 | `POST /deals/fairness/<shop id>/` | Login, owner | Fairness estimate for the proposal form |
@@ -93,9 +95,10 @@ CSV and JSON of a deal's redemptions and summary, for the parties to that deal. 
 | Service | Use | Risk |
 |---|---|---|
 | Google OAuth | Sign-in | Needs both localhost and production redirect URIs |
-| Gemini API | Drafting, deal explanation, playbook answers | Free-tier rate limit (we saw HTTP 429); host reachability unverified |
-| OpenStreetMap (Overpass, tiles) | Radar lists nearby places and shows the map | Host reachability unverified; only rounded coordinates are sent |
-| Address lookup | **Not built.** Owners enter latitude and longitude by hand | To do |
+| Gemini API | Drafting, deal explanation, playbook answers, and description embeddings for the match score | Free-tier rate limit (we saw HTTP 429); host reachability unverified |
+| OpenStreetMap (Overpass, tiles) | Radar lists nearby places and shows the map; the shop form's drop-a-pin map | Both are requested by the user's browser, so the host's outbound allowlist does not apply. The search holds only rounded coordinates; the service also sees the browser's address. It can be slow or busy; Radar then shows ShopMates shops only |
+| Photon (address search) | Suggests addresses while an owner types on the shop form, and fills latitude and longitude | Built. Typed text is sent; host reachability unverified. If it fails, the shop can be saved without a location |
+| Nominatim (exact position) | One lookup when the picked suggestion knows only the street. At most one request a second, saved for a day | Built. The picked address is sent; host reachability unverified. If it fails, the street position is kept |
 
 ## Testing approach
 

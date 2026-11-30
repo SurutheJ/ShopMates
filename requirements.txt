@@ -3,3 +3,8 @@ python-dotenv==1.2.2
 django-allauth[socialaccount]==65.19.7
 requests==2.34.2
 segno==1.6.6
+# Hosting on Render
+gunicorn==23.0.0
+whitenoise==6.9.0
+psycopg[binary]==3.2.10
+dj-database-url==3.0.1

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Terms and Conditions{% endblock %}
+
+{% block screen %}
+<section class="screen narrow active" id="s-terms">
+  <div class="scroll">
+    <h1>Terms and Conditions</h1>
+    <h2>Using ShopMates</h2>
+    <p>ShopMates helps neighboring shops agree on cross-promotions and count redemptions. Only sign up for a shop you own or work for, and keep your shop details accurate.</p>
+    <p>A deal is an arrangement between the two shops. ShopMates records it and does not enforce it, take payments or guarantee any result.</p>
+    <p>Fairness figures and AI text are estimates and suggestions. Check them before you agree to anything.</p>
+    <p>We may pause or remove an account that misuses the site. The site may be unavailable or reset while the project is being built.</p>
+
+    <h2>What we keep</h2>
+    <p>Your username, email address and password (stored scrambled), your shop details including its address, map position and hours, your deals and deal messages, and records of redeemed codes. A customer who gets a code needs no account.</p>
+    <p>We set cookies only to keep you signed in and to protect forms.</p>
+
+    <h2>Outside services that receive data</h2>
+    <p><b>Google Gemini.</b> Shop and deal details, shop descriptions and playbook questions, for AI features.</p>
+    <p><b>Photon and Nominatim.</b> The address you type when setting your shop location.</p>
+    <p><b>OpenStreetMap.</b> Your browser asks for maps and nearby places, so it sees your IP address and the area.</p>
+    <p><b>Google sign-in.</b> Only if you choose to sign in with Google.</p>
+    <p><b>Render.</b> Hosts the site and its database.</p>
+
+    <h2>Your choices</h2>
+    <p>Downloading or deleting your account yourself is not built yet. Contact the ShopMates team if you want your account removed.</p>
+  </div>
+  <div class="actionbar">
+    {% if my_shop and my_membership.role == 'owner' %}
+      <a class="btn ghost block" href="{% url 'accounts:shop_edit' %}?tab=account">Back to My shop</a>
+    {% else %}
+      <a class="btn ghost block" href="{% url 'home' %}">Back</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

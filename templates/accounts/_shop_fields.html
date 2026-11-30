@@ -1,0 +1,6 @@
+{# The shop form in three groups. The field order comes from ShopForm. #}
+{% for field in form.visible_fields %}
+  {% if field.name == 'name' %}<h3 class="form-group">Basics</h3>{% elif field.name == 'hours' %}<h3 class="form-group">Hours</h3>{% elif field.name == 'description' %}<h3 class="form-group">Matching and fairness</h3>{% endif %}
+  {% include "partials/_form_field.html" %}
+{% endfor %}
+{% include "partials/_form_end.html" %}

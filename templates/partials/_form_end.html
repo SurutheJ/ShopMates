@@ -1,0 +1,5 @@
+{# After a form's visible fields: the hidden ones and errors that belong to no single field. Needs: form #}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% if form.non_field_errors %}
+  <div class="error error--box">{% for error in form.non_field_errors %}{{ error }}<br>{% endfor %}</div>
+{% endif %}

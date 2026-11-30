@@ -35,7 +35,7 @@
       <a class="btn ghost block" href="{% url 'deals:qr' deal.pk %}">Show QR code</a>
       <a class="btn ghost block" href="{% url 'deals:card' deal.pk %}">Print counter card</a>
     {% endif %}
-    {% if deal.status == 'active' or deal.status == 'completed' %}<a class="btn ghost block" href="{% url 'deals:summary' deal.pk %}">Summary</a>{% endif %}
+    {% if deal.status == 'active' or deal.status == 'completed' %}<a class="btn ghost block has-tag" href="{% url 'deals:summary' deal.pk %}">Deal summary coach <span class="badge ai">AI</span></a>{% endif %}
     {% if can_edit %}<a class="btn ghost block" href="{% url 'deals:edit' deal.pk %}">Edit draft</a>{% endif %}
     {% if can_withdraw %}
       <form method="post" action="{% url 'deals:action' deal.pk 'withdraw' %}">{% csrf_token %}<button class="btn danger block" type="submit">Withdraw</button></form>

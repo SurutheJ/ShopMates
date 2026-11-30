@@ -18,7 +18,7 @@ Team 22: Suruthe Jayachandran and Sahithi Madabhushi, equal contributors on the 
 - Negotiation: accept, counter or decline, with a version history
 - Redemption by QR code and staff confirmation, with cap, date and duplicate checks
 - Google sign-in, login and logout, protected pages and per-shop access checks
-- Search and filters on Discover, a deal summary with charts, CSV and JSON export, a public stats API and two private APIs
+- Search and filters on Discover, a deal summary with charts, CSV and JSON export, an admin-only stats API and two private APIs
 
 **AI**
 - Partner match score and Deal Radar (a map of nearby shops, ranked)
@@ -85,7 +85,9 @@ Set these in `.env`. Never commit it. `.env.example` lists them all.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Leave empty to hide the button. |
 | `AI_API_KEY` | Gemini key. Leave empty and every AI feature uses its built-in fallback. |
 | `AI_API_MODEL`, `AI_API_BASE_URL` | Model and endpoint. Defaults are in `.env.example`. |
+| `AI_EMBEDDING_MODEL` | Compares shop descriptions for Radar. After seeding with a key, run `python manage.py embed_shops`. |
 | `RADAR_OSM_ENABLED` | `False` stops Deal Radar from looking up nearby places on OpenStreetMap. |
+| `RADAR_LIMIT_PER_DAY` | Deal Radar views per user per day. Default 200. |
 
 ## Using the AI features
 
@@ -93,8 +95,9 @@ Sign in as `demo_cafe` after seeding.
 
 | Feature | Where |
 |---|---|
-| Partner match score | Discover |
-| Deal Radar (map of nearby shops, ranked) | Radar |
+| Match score, highest first | Discover, Radar, shop page |
+| Pros and cons (fixed rules) | A shop's page |
+| Deal Radar (map of nearby shops, ranked; descriptions compared by meaning) | Radar |
 | Fairness calculator | Propose a deal, step 4 ("Is it balanced?") |
 | Draft with AI | Propose a deal |
 | Explain this deal (coach) | Deal page, summary |

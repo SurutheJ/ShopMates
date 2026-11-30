@@ -4,14 +4,17 @@ import stat
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TransactionTestCase
+from django.db import connection
+from django.test import SimpleTestCase, TransactionTestCase
 
 
+@skipUnless(connection.vendor == 'sqlite', 'backup_db copies a SQLite file')
 class BackupDbTests(TransactionTestCase):
     # Not TestCase: SQLite cannot back up a database that sits inside the open transaction TestCase wraps around each test.
     def run_backup(self, folder):
@@ -46,3 +49,11 @@ class BackupDbTests(TransactionTestCase):
             with self.assertRaises(CommandError):
                 self.run_backup(folder)
             self.assertEqual(path.read_bytes(), before)
+
+
+class BackupOnAnotherDatabaseTests(SimpleTestCase):
+    def test_on_postgres_it_says_it_cannot_instead_of_crashing(self):
+        with patch.object(connection, 'vendor', 'postgresql'), tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesMessage(CommandError, 'SQLite only'):
+                call_command('backup_db', to=folder)
+            self.assertEqual(list(Path(folder).iterdir()), [])

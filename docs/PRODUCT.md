@@ -18,7 +18,7 @@ A shop only ever sees deals it is a party to.
 | # | Screen | Who | Contents |
 |---|---|---|---|
 | 1 | Landing and sign-in | Anyone | What it is, Google sign-in |
-| 2 | Shop setup and My shop | Owner | Name, category, address, hours, description, typical order value, margin, staff, account |
+| 2 | Shop setup and My shop | Owner | Name, category, address, hours, description, typical order value, margin; what to improve; own public page; staff; own results; a chart of own customers and estimated profit by partner; app-wide totals; log out |
 | 3 | Home inbox | Owner | Actions waiting on you first (proposals to answer, counters, deals ending soon), then active deals |
 | 4 | Discover | Owner | Search nearby shops by category and distance; shop detail page with "Propose a deal" |
 | 5 | Proposal builder | Owner | Offer text, dates, redemption cap, terms, "Draft with AI" |
@@ -27,7 +27,7 @@ A shop only ever sees deals it is a party to.
 | 8 | Deal summary | Owner | Fairness view, renewal suggestion, CSV and JSON export |
 | 9 | Redeem | Staff | Enter or scan a code; shows valid or the reason it isn't; Confirm |
 | 10 | Voucher | Customer | Offer, shop, validity, one-time code |
-| 11 | Public stats | Anyone | Anonymized aggregates (see API section in ARCHITECTURE.md) |
+| 11 | App-wide stats | Site admin | Anonymized aggregates (see API section in ARCHITECTURE.md) |
 | 12 | Radar | Owner | Map and ranked list of nearby shops with a score and a reason, filter by radius and category |
 | 13 | Playbook | Owner | Ask a question about deal structures, get cited passages |
 
@@ -71,8 +71,8 @@ For each shop in a deal the summary shows customers sent, customers received and
 
 ## Phases
 
-- **Built:** everything above, plus the public stats API and the AI features.
-- **Next:** negotiation copilot, terms checker, notifications, Terms and Privacy pages.
+- **Built:** everything above, plus the admin-only stats API and the AI features.
+- **Next:** negotiation copilot, terms checker, notifications.
 - **Later:** multi-location shops, bundled "passport" deals.
 - **Out of scope:** payments, customer accounts, automatic shop matching.
 

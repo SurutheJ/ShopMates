@@ -14,6 +14,8 @@ class Command(BaseCommand):
         parser.add_argument('--to', default=str(settings.BASE_DIR / 'backups'), help='Folder for the copy.')
 
     def handle(self, *args, **options):
+        if connection.vendor != 'sqlite':
+            raise CommandError("backup_db works with SQLite only. For Postgres use the host's backups or pg_dump.")
         folder = options['to']
         os.makedirs(folder, mode=0o700, exist_ok=True)
         stamp = timezone.localtime().strftime('%Y%m%d-%H%M%S')

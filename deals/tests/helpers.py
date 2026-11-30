@@ -61,3 +61,11 @@ class DealTestCase(TestCase):
     def redeem_once(self, deal, referring, honoring_user):
         voucher = services.issue_voucher(deal, referring)
         return services.redeem_voucher(voucher.code, honoring_user)
+
+
+def make_admin(username='site_admin'):
+    """A site admin (Django's is_staff), not a member of any shop."""
+    admin = make_user(username)
+    admin.is_staff = True
+    admin.save()
+    return admin

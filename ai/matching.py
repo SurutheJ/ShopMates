@@ -1,120 +1,94 @@
 """
-Partner match score: which neighboring shops are worth proposing a deal to?
-
-This is an explainable, rule-based recommender. Every number is computed in
-Python from fields already in the database, and every score comes with the
-reasons behind it, so an owner can see *why* a shop is ranked first. No model
-call is involved, so it is instant, free and deterministic.
-
-Score (0-100) = 45% category fit + 35% walking distance + 20% spend balance.
-
-The category-fit table is a hand-written prior (an assumption, not learned
-from data). With real redemption data it could be replaced by observed rates.
+Pros and cons of pairing two shops, listed on the shop page. Plain rules on the same facts as the
+match score (ai/radar.py), plus the difference in typical spend, which the score does not count.
+No model call: when both shops have embeddings, comparing customers uses those stored numbers.
 """
 
-# How well two categories send customers to each other, 0 to 1, with a reason.
-# Keys are unordered pairs. Same-category pairs are handled separately.
-_FIT = {
-    ('cafe', 'bookstore'): (1.0, 'Readers linger over coffee, and cafe guests browse books'),
-    ('cafe', 'fitness'): (0.9, 'Post-workout coffee is a natural second stop'),
-    ('cafe', 'retail'): (0.8, 'Shoppers take coffee breaks between stores'),
-    ('cafe', 'salon'): (0.7, 'Appointment waits and coffee go together'),
-    ('cafe', 'flowers'): (0.7, 'Gift shoppers often grab a coffee'),
-    ('cafe', 'bakery'): (0.6, 'Overlapping menus, so keep the offers different'),
-    ('cafe', 'restaurant'): (0.5, 'Similar visit, so the audience overlaps'),
-    ('bakery', 'flowers'): (0.9, 'Both sell gifts for the same occasions'),
-    ('bakery', 'bookstore'): (0.7, 'Treat plus a browse is an easy afternoon'),
-    ('bakery', 'retail'): (0.5, 'Some cross-traffic on weekends'),
-    ('bakery', 'fitness'): (0.4, 'Indulgent treats vs healthy goals'),
-    ('bakery', 'salon'): (0.6, 'Occasion-driven visits overlap'),
-    ('bakery', 'restaurant'): (0.4, 'Both are food, so customers may just substitute'),
-    ('restaurant', 'flowers'): (0.8, 'Date nights and celebrations'),
-    ('restaurant', 'salon'): (0.7, 'Get ready, then go out to eat'),
-    ('restaurant', 'fitness'): (0.6, 'Post-class meals'),
-    ('restaurant', 'bookstore'): (0.5, 'Quiet evening out'),
-    ('restaurant', 'retail'): (0.6, 'Shop, then eat'),
-    ('fitness', 'salon'): (0.8, 'Self-care customers overlap strongly'),
-    ('fitness', 'retail'): (0.6, 'Activewear and gear shoppers'),
-    ('fitness', 'flowers'): (0.4, 'Little natural overlap'),
-    ('fitness', 'bookstore'): (0.5, 'Wellness reading'),
-    ('salon', 'retail'): (0.8, 'Appearance-minded shoppers'),
-    ('salon', 'flowers'): (0.7, 'Gifts and pampering share occasions'),
-    ('salon', 'bookstore'): (0.4, 'Little natural overlap'),
-    ('retail', 'bookstore'): (0.7, 'Browsers visit both'),
-    ('retail', 'flowers'): (0.6, 'Gift shopping trip'),
+from .radar import MAX_WALK_MINUTES, compare, walk_minutes, word_weights
+
+COMPLEMENT, COMPETE = 0.6, 0.4          # category values from this table up, or below it (ai/radar.py)
+SHARED_HOURS = 0.5                      # of the shorter-open shop's hours
+ALIKE, DIFFERENT = 0.5, 0.25            # customer similarity
+SIMILAR_SPEND = 0.6                     # smaller typical spend divided by the larger
+
+# One sentence for each pair of categories that complement or compete.
+_PAIRS = {
+    ('cafe', 'bookstore'): 'Readers linger over coffee, and cafe guests browse books',
+    ('cafe', 'fitness'): 'Post-workout coffee is a natural second stop',
+    ('cafe', 'retail'): 'Shoppers take coffee breaks between stores',
+    ('cafe', 'salon'): 'Appointment waits and coffee go together',
+    ('cafe', 'flowers'): 'Gift shoppers often grab a coffee',
+    ('cafe', 'bakery'): 'Overlapping menus, so keep the offers different',
+    ('cafe', 'restaurant'): 'Similar visit, so the audience overlaps',
+    ('bakery', 'bookstore'): 'A treat and a browse make an easy afternoon',
+    ('bakery', 'flowers'): 'Both sell gifts for the same occasions',
+    ('bakery', 'salon'): 'Occasion-driven visits overlap',
+    ('bookstore', 'retail'): 'Browsers visit both',
+    ('bookstore', 'restaurant'): 'A meal and a browse make a quiet evening out',
+    ('bookstore', 'flowers'): 'Books and flowers are both easy gifts',
+    ('fitness', 'retail'): 'Customers shop for activewear and gear',
+    ('fitness', 'salon'): 'Self-care customers overlap strongly',
+    ('salon', 'retail'): 'Both draw appearance-minded shoppers',
+    ('salon', 'restaurant'): 'Customers get ready, then go out to eat',
+    ('salon', 'flowers'): 'Gifts and pampering share occasions',
+    ('restaurant', 'retail'): 'Customers shop, then eat',
+    ('restaurant', 'flowers'): 'Date nights and celebrations bring both kinds of customers',
+    ('retail', 'flowers'): 'Both fit a gift shopping trip',
 }
-_FIT = {frozenset(pair): value for pair, value in _FIT.items()}
-# Two or three words per pair for the small tile on Discover. The full sentence above shows when the tile is opened.
-_KEYWORDS = {
-    ('cafe', 'bookstore'): 'Readers + coffee', ('cafe', 'fitness'): 'Post-workout stop',
-    ('cafe', 'retail'): 'Shopping breaks', ('cafe', 'salon'): 'Waits + coffee',
-    ('cafe', 'flowers'): 'Gift shoppers', ('cafe', 'bakery'): 'Overlapping menus',
-    ('cafe', 'restaurant'): 'Similar visit', ('bakery', 'flowers'): 'Shared gifts',
-    ('bakery', 'bookstore'): 'Treat + browse', ('bakery', 'retail'): 'Weekend traffic',
-    ('bakery', 'fitness'): 'Treats vs goals', ('bakery', 'salon'): 'Occasion visits',
-    ('bakery', 'restaurant'): 'Both food', ('restaurant', 'flowers'): 'Date nights',
-    ('restaurant', 'salon'): 'Get ready, dine', ('restaurant', 'fitness'): 'Post-class meals',
-    ('restaurant', 'bookstore'): 'Quiet evening', ('restaurant', 'retail'): 'Shop, then eat',
-    ('fitness', 'salon'): 'Self-care crowd', ('fitness', 'retail'): 'Gear shoppers',
-    ('fitness', 'flowers'): 'Little overlap', ('fitness', 'bookstore'): 'Wellness reading',
-    ('salon', 'retail'): 'Style shoppers', ('salon', 'flowers'): 'Gifts + pampering',
-    ('salon', 'bookstore'): 'Little overlap', ('retail', 'bookstore'): 'Browsers',
-    ('retail', 'flowers'): 'Gift trips',
-}
-_KEYWORDS = {frozenset(pair): text for pair, text in _KEYWORDS.items()}
-_DEFAULT_FIT = (0.5, 'Neutral fit: no strong reason either way')
-_SAME_CATEGORY = (0.2, 'Same category, so you may compete for the same customers')
-
-WALKABLE_MILES = 1.5     # beyond this, distance contributes nothing
-WEIGHTS = {'fit': 0.45, 'distance': 0.35, 'spend': 0.20}
+_PAIRS = {frozenset(pair): text for pair, text in _PAIRS.items()}
 
 
-def category_fit(a_category, b_category):
-    if a_category == b_category:
-        return _SAME_CATEGORY
-    return _FIT.get(frozenset((a_category, b_category)), _DEFAULT_FIT)
-
-
-def fit_keyword(a_category, b_category):
-    if a_category == b_category:
-        return 'Same category'
-    return _KEYWORDS.get(frozenset((a_category, b_category)), 'Neutral fit')
-
-
-def match_score(shop, other, distance_miles=None):
+def pros_and_cons(mine, theirs, everyone):
     """
-    Returns {'score': int 0-100, 'label': str, 'reasons': [(is_positive, text), ...], 'keywords': [fit, spend]}.
-    `distance_miles` is None when either shop has no coordinates.
+    {'pros': [text], 'cons': [text], 'by_meaning': bool} for `mine` pairing with `theirs`.
+    `everyone` is the same list of other shops the score is computed against.
     """
-    reasons = []
+    facts = compare(mine, theirs, word_weights([mine, *everyone]))
+    pros, cons = [], []
 
-    fit, fit_reason = category_fit(shop.category, other.category)
-    reasons.append((fit >= 0.6, fit_reason))
-
-    if distance_miles is None:
-        distance_part = 0.5
-        reasons.append((False, 'Distance unknown (no coordinates entered)'))
+    prior = facts['prior']
+    if mine.category == theirs.category:
+        cons.append('Same category, so you may compete for the same customers')
+    elif prior >= COMPLEMENT or prior < COMPETE:
+        (pros if prior >= COMPLEMENT else cons).append(_PAIRS[frozenset((mine.category, theirs.category))])
     else:
-        distance_part = max(0.0, 1 - distance_miles / WALKABLE_MILES)
-        if distance_miles <= 0.3:
-            reasons.append((True, f'{distance_miles:.1f} mi away: a short walk'))
-        elif distance_miles <= WALKABLE_MILES:
-            reasons.append((True, f'{distance_miles:.1f} mi away: walkable'))
+        cons.append('No strong natural pairing between these two kinds of shop')
+
+    minutes = walk_minutes(mine, theirs)
+    if minutes is None:
+        cons.append('Add your shop location to see the walking distance' if mine.latitude is None
+                    else 'They have not set a location yet')
+    elif minutes < MAX_WALK_MINUTES:
+        pros.append(f'{round(minutes)} min walk, close enough for customers to visit both')
+    else:
+        cons.append(f'{round(minutes)} min walk, too far for most walk-in customers')
+
+    if facts['together'] is None:
+        cons.append('Add your opening hours to compare them' if not facts['my_hours']
+                    else 'Their opening hours are not listed')
+    else:
+        hours = round(facts['together'] / 60)
+        if facts['hours'] >= SHARED_HOURS:
+            pros.append(f'Open together {hours} hours a week')
+        elif facts['together']:
+            cons.append(f'Open together only {hours} hours a week')
         else:
-            reasons.append((False, f'{distance_miles:.1f} mi away: too far for walk-in traffic'))
+            cons.append('Never open at the same time')
 
-    mine, theirs = float(shop.typical_order_value), float(other.typical_order_value)
-    ratio = min(mine, theirs) / max(mine, theirs)
-    spend_part = ratio
-    if ratio >= 0.6:
-        reasons.append((True, f'Similar typical spend (${mine:.0f} vs ${theirs:.0f}), so a shared '
-                              f'discount costs both of you about the same'))
+    similarity, by_meaning = facts['similarity'], facts['by_meaning']
+    if similarity is None:
+        cons.append('Add a short description of your customers to compare them' if not mine.description.strip()
+                    else 'They have not described their customers yet')
+    elif similarity > ALIKE:
+        pros.append('Your shop descriptions are alike (compared by AI)' if by_meaning
+                    else f'Both descriptions mention "{facts["word"]}"')
+    elif similarity < DIFFERENT and by_meaning:      # word matching is too blunt to say descriptions differ
+        cons.append('Your shop descriptions have little in common (compared by AI)')
+
+    a, b = float(mine.typical_order_value), float(theirs.typical_order_value)
+    if min(a, b) / max(a, b) >= SIMILAR_SPEND:
+        pros.append(f'Similar typical spend (${a:.0f} vs ${b:.0f}), so a shared discount costs you about the same')
     else:
-        reasons.append((False, f'Spend differs a lot (${mine:.0f} vs ${theirs:.0f}), so the same '
-                               f'percentage discount is not equally costly. Consider a cap.'))
-
-    raw = (WEIGHTS['fit'] * fit + WEIGHTS['distance'] * distance_part + WEIGHTS['spend'] * spend_part)
-    score = round(100 * raw)
-    label = 'Great match' if score >= 75 else 'Good match' if score >= 55 else 'Possible match'
-    keywords = [fit_keyword(shop.category, other.category), 'Similar spend' if ratio >= 0.6 else 'Spend gap']
-    return {'score': score, 'label': label, 'reasons': reasons, 'keywords': keywords}
+        cons.append(f'Typical spend differs (${a:.0f} vs ${b:.0f}), so the same discount costs one of you more. '
+                    f'Consider a lower cap')
+    return {'pros': pros, 'cons': cons, 'by_meaning': facts['by_meaning']}

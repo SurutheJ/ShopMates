@@ -15,13 +15,22 @@ DEBUG = False
 # No default on purpose: a deploy with no ALLOWED_HOSTS should fail loudly.
 _allowed_hosts = os.environ.get('ALLOWED_HOSTS', '')
 ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts.split(',') if h.strip()]
+# Render sets this to the service's own address, so it needs no manual setting there.
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+if _render_host:
+    ALLOWED_HOSTS.append(_render_host)
+    CSRF_TRUSTED_ORIGINS = [f'https://{_render_host}']
 if not ALLOWED_HOSTS:
     raise RuntimeError(
         "ALLOWED_HOSTS must be set via the environment when running with "
         "settings.prod (e.g. ALLOWED_HOSTS=<username>.pythonanywhere.com)."
     )
 
-# PythonAnywhere terminates HTTPS at its proxy and passes X-Forwarded-Proto.
+# WhiteNoise lets the app serve its own CSS, JavaScript and images; Render has no separate file server.
+_after_security = MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1
+MIDDLEWARE = MIDDLEWARE[:_after_security] + ['whitenoise.middleware.WhiteNoiseMiddleware'] + MIDDLEWARE[_after_security:]
+
+# The host terminates HTTPS at its proxy and passes X-Forwarded-Proto.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Google only accepts https:// redirect URIs for a real domain.
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'

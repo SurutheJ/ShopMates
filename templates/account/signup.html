@@ -2,7 +2,10 @@
 
 {% block title %}Sign up{% endblock %}
 
-{# designv2 "signup" screen. The design has a Terms and Privacy consent box; those pages do not exist yet, so the link says so. #}
+{# designv2 "signup" screen. The design's consent box is left out: the team chose not to ask for consent at sign-up. #}
+{# The page has its own Log in and Sign up controls, so the top bar does not repeat them. #}
+{% block topbar_actions %}{% endblock %}
+
 {% block screen %}
 <section class="screen narrow active" id="s-signup">
   <div class="scroll">
@@ -16,7 +19,6 @@
       {% include "partials/_auth_fields.html" %}
       {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
     </form>
-    <p class="muted sm"><a class="tap" href="#" data-soon="Terms and Privacy">Terms and Privacy</a></p>
     <p class="muted sm">Already have an account? <a href="{% url 'account_login' %}{% if redirect_field_value %}?{{ redirect_field_name }}={{ redirect_field_value|urlencode }}{% endif %}">Log in</a></p>
   </div>
   <div class="actionbar"><button class="btn block" type="submit" form="signup-form">Create account</button></div>

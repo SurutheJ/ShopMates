@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
   <script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
   <script src="{% static 'js/radar_map.js' %}" defer></script>
+  {% if search %}<script src="{% static 'js/radar_places.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {# Same screen structure as discover.html. Filters live in the URL: radius and category chips are links. The map sits at the top of the one .scroll region on phones and beside it from 768px (see "Deal Radar map" in app.css). #}
@@ -18,12 +19,16 @@
     <a class="btn ghost sm nowrap" href="{% url 'accounts:discover' %}">All shops</a>
   </div>
   {% if not shop_approved %}<div class="banner" role="status">Your shop is waiting for approval. You can browse, but not propose deals yet.</div>{% endif %}
-  {% if not has_location %}
+  {% if limit_reached %}
     <div class="scroll">
-      <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>Add your shop location</h2><p class="sm">Radar measures walking distance, so it needs your shop's latitude and longitude.</p><a class="btn" href="{% url 'accounts:shop_edit' %}">Go to My shop</a></div>
+      <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>That's all for today</h2><p class="sm">You have used {{ limit_reached }} of {{ limit_reached }} Radar views today. Radar opens again tomorrow. All shops still lists every shop.</p><a class="btn" href="{% url 'accounts:discover' %}">All shops</a></div>
+    </div>
+  {% elif not has_location %}
+    <div class="scroll">
+      <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>Add your shop location</h2><p class="sm">Radar measures walking distance, so choose your shop's address from the list in My shop.</p><a class="btn" href="{% url 'accounts:shop_edit' %}">Go to My shop</a></div>
     </div>
   {% else %}
-    {% if osm_unavailable %}<div class="banner" role="status">Showing ShopMates shops only</div>{% endif %}
+    {% if search %}{% csrf_token %}<p id="radar-search" class="muted sm" role="status" data-url="{{ search.url }}" data-query="{{ search.query }}" data-save="{{ search.save }}" data-failed="Showing ShopMates shops only"{% if search.have_saved %} data-have-saved{% endif %}>Looking for more shops on OpenStreetMap. This can take a minute.</p>{% endif %}
     <div class="chips" role="group" aria-label="Radius">
       {% for value in radii %}<a class="chip" href="?radius={{ value }}&amp;category={{ category }}"{% if value == radius %} aria-current="true"{% endif %}>{{ value }} m</a>{% endfor %}
     </div>
@@ -31,33 +36,12 @@
       <a class="chip" href="?radius={{ radius }}&amp;category="{% if not category %} aria-current="true"{% endif %}>All</a>
       {% for value, label in categories %}<a class="chip" href="?radius={{ radius }}&amp;category={{ value }}"{% if value == category %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
     </div>
-    {% if few_results %}<p class="muted sm">{{ results|length }} shop{{ results|length|pluralize }} within {{ radius }} m.{% if radius < 1000 %} Try a larger radius to see more.{% endif %}</p>{% endif %}
+    {% include "accounts/_radar_few.html" %}
 
     <div class="radar-split">
       <div class="scroll discover">
         <div id="radar-map" role="img" aria-label="Map of nearby shops. The list shows the same shops."></div>
-        {% for r in results %}
-          <div class="row" style="cursor:default">
-            <span class="avatar cat--{{ r.shop.category }}" aria-hidden="true">{{ r.shop.initials }}</span>
-            <div class="grow{% if not r.registered %} muted{% endif %}">
-              <h3>{{ r.shop.name }}</h3>
-              <p class="muted sm" style="white-space:normal"><span class="tag cat--{{ r.shop.category }}">{{ r.shop.category_short }}</span>{% if not r.registered %} <span class="nowrap">&middot; Not on ShopMates yet</span>{% endif %}</p>
-              <p class="sm">{{ r.reason }}</p>
-              <p class="xs muted">{{ r.hours_note }}{% if r.audience_note %} &middot; audience: {{ r.audience_note }}{% endif %}</p>
-            </div>
-            <span class="badge {% if r.score >= 80 %}ok{% endif %}">{{ r.score }} &middot; {{ r.tier }}</span>
-          <div class="radar-actions">
-            {% if r.registered %}
-              <a class="btn ghost sm" href="{{ r.shop.get_absolute_url }}">View</a>
-              {% if can_propose %}<a class="btn ghost sm" href="{% url 'deals:new' r.shop.pk %}">Propose a deal</a>{% endif %}
-            {% else %}
-              <button class="btn ghost sm" type="button" data-copy="Hi {{ r.shop.name }}, I run {{ my_shop.name }} nearby. I would like to set up a customer-sharing deal with you through ShopMates. Join here: {{ site_url }}" data-copy-status="radar-copy-status">Invite</button>
-            {% endif %}
-          </div>
-          </div>
-        {% empty %}
-          <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>No shops in range</h2><p class="sm">No shops with a location are within {{ radius }} m. Try a larger radius or another category.</p></div>
-        {% endfor %}
+        {% include "accounts/_radar_cards.html" %}
       </div>
     </div>
     {{ points|json_script:"radar-points" }}

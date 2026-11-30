@@ -19,21 +19,10 @@ from django.utils import timezone
 
 from accounts.models import Shop, ShopMembership
 from deals import services
+from deals.demo_shops import SHOPS
 from deals.models import Deal, DealMessage, Redemption, Voucher
 
 PASSWORD = 'shopmates-demo-1'
-
-# username, name, category, address, typical spend, lat, lon, hours
-SHOPS = [
-    ('demo_cafe', 'Green Street Cafe', 'cafe', '610 E Green St', 9, 40.1103, -88.2290, 'Mon-Sun 7am-8pm'),
-    ('demo_books', 'Pageturner Books', 'bookstore', '612 E Green St', 24, 40.1104, -88.2285, 'Mon-Sat 10am-7pm'),
-    ('demo_bakery', 'Rise Bakery', 'bakery', '104 N Walnut St', 8, 40.1169, -88.2434, 'Tue-Sun 7am-3pm'),
-    ('demo_flowers', 'Petal and Stem', 'flowers', '210 W Main St', 30, 40.1175, -88.2440, 'Mon-Sat 9am-6pm'),
-    ('demo_fit', 'Prairie Yoga', 'fitness', '55 E Church St', 15, 40.1150, -88.2400, 'Daily 6am-9pm'),
-    ('demo_coffee2', 'Daily Grind Coffee', 'cafe', '33 E Springfield Ave', 7, 40.1135, -88.2360, 'Mon-Fri 6:30am-5pm'),
-    ('demo_salon', 'Studio Twelve Salon', 'salon', '12 E University Ave', 45, 40.1160, -88.2420, 'Tue-Sat 9am-7pm'),
-    ('demo_resto', 'Prairie Table', 'restaurant', '120 W Main St', 22, 40.1172, -88.2446, 'Daily 11am-10pm'),
-]
 
 # (days ago, who referred) for the cafe/books deal: the cafe sends many more customers.
 HISTORY = [(13, 'cafe'), (12, 'cafe'), (12, 'books'), (11, 'cafe'), (10, 'cafe'), (9, 'books'), (9, 'cafe'),
@@ -55,10 +44,10 @@ class Command(BaseCommand):
         User.objects.filter(username__startswith='demo_').delete()
 
         users, shops = {}, {}
-        for username, name, category, address, spend, lat, lon, hours in SHOPS:
+        for demo in SHOPS:
+            username = demo.username
             user = User.objects.create_user(username, f'{username}@example.com', PASSWORD)
-            shop = Shop.objects.create(name=name, category=category, address=address, typical_order_value=spend,
-                                       latitude=lat, longitude=lon, hours=hours, status=Shop.Status.APPROVED)
+            shop = Shop.objects.create(**demo.shop_fields(), status=Shop.Status.APPROVED)
             ShopMembership.objects.create(user=user, shop=shop, role=ShopMembership.Role.OWNER)
             users[username], shops[username] = user, shop
         staff = User.objects.create_user('demo_staff', 'demo_staff@example.com', PASSWORD)

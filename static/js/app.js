@@ -71,42 +71,31 @@
     all('[data-tabs] [data-tab]').forEach(function (b) { if (b.dataset.tab === wantTab) { b.click(); } });
   }
 
-  // Proposal wizard (new and edit): the steps are panes inside one form. Back and Next move between them, Next checks the
-  // fields on the current step first, and the last step swaps Next for the real Send button. Without JavaScript every
-  // pane is shown (see the <noscript> rule in deal_form.html) and the form still posts once.
-  var wiz = document.querySelector('[data-wizard]');
-  if (wiz) {
-    var panes = all('[data-step]', wiz), total = panes.length, current = 1;
-    var prevBtn = wiz.querySelector('[data-prev]'), nextBtn = wiz.querySelector('[data-next]'), sendBtn = wiz.querySelector('[data-send]');
-    var shortDate = function (iso) {
-      var d = new Date(iso + 'T00:00:00');
-      return isNaN(d) ? iso : d.toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
-    };
-    var fillReview = function () {
-      all('[data-review]', wiz).forEach(function (el) {
-        var f = document.getElementById(el.dataset.review);
-        el.textContent = f ? f.value + (el.dataset.suffix || '') : '';
-      });
-      var d = wiz.querySelector('[data-review-dates]');
-      if (d) { d.textContent = shortDate(document.getElementById('id_start_date').value) + ' \u2013 ' + shortDate(document.getElementById('id_end_date').value); }
-    };
-    // Fairness card on the review step: the server does the math (deals/fairness.py). A failure never blocks Send.
-    var fair = wiz.querySelector('[data-fairness]');
+  // Proposal form (new and edit): the "Is it balanced?" card follows the terms while they are typed, and its
+  // reload button asks again. The server does the math (deals/fairness.py). A failure never blocks Send.
+  var fair = document.querySelector('[data-fairness]');
+  if (fair) {
+    var fairTurn = 0, fairTimer;
     var fairPart = function (name) { return fair.querySelector('[data-fair-' + name + ']'); };
     var fillFairness = function () {
-      if (!fair) { return; }
+      clearTimeout(fairTimer);
+      var turn = ++fairTurn;      // only the newest answer is shown
       var val = function (id) { return document.getElementById(id).value; };
-      var failed = function () {
-        fairPart('label').hidden = fairPart('blockers').hidden = true;
+      var failed = function (why) {
+        if (turn !== fairTurn) { return; }
+        fairPart('label').hidden = fairPart('blockers').hidden = fairPart('basis').hidden = true;
         fairPart('profits').textContent = '';
-        fairPart('text').textContent = 'Could not estimate fairness';
+        fairPart('text').textContent = typeof why === 'string' ? why : 'Could not estimate fairness';
       };
       var body = new URLSearchParams({discount_percent: val('id_discount_percent'), cap: val('id_redemption_cap'),
                                       start_date: val('id_start_date'), end_date: val('id_end_date')});
       var csrf = document.querySelector('#deal-form [name=csrfmiddlewaretoken]').value;
-      fetch(fair.dataset.fairness, {method: 'POST', headers: {'X-CSRFToken': csrf}, body: body})
-        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      return fetch(fair.dataset.fairness, {method: 'POST', headers: {'X-CSRFToken': csrf}, body: body})
+        .then(function (r) {          // a refused value comes back with the reason in plain words
+          return r.json().then(function (d) { return r.ok ? d : Promise.reject(d.error); });
+        })
         .then(function (d) {
+          if (turn !== fairTurn) { return; }
           var label = fairPart('label'), profits = fairPart('profits'), blockers = fairPart('blockers');
           label.textContent = d.label;
           label.className = 'badge ' + (d.label === 'balanced' ? 'ok' : d.label === 'lopsided' ? 'warn' : 'bad');
@@ -120,38 +109,30 @@
           fairPart('text').textContent = d.explanation + (d.note ? ' ' + d.note : '');
           blockers.textContent = d.blockers.join('. ');
           blockers.hidden = !d.blockers.length;
+          fairPart('basis').textContent = d.basis;
+          fairPart('basis').hidden = false;
           fairPart('assumed').hidden = !d.margin_assumed;
         })
         .catch(failed);
     };
+    var fillSoon = function () {      // wait for a pause in typing
+      clearTimeout(fairTimer);
+      fairTimer = setTimeout(fillFairness, 400);
+    };
     ['id_discount_percent', 'id_redemption_cap', 'id_start_date', 'id_end_date'].forEach(function (id) {
       var f = document.getElementById(id);
-      if (f) { f.addEventListener('change', fillFairness); }
+      if (f) {
+        f.addEventListener('input', fillSoon);
+        f.addEventListener('change', fillFairness);
+      }
     });
-    var setStep = function (n) {
-      current = Math.max(1, Math.min(total, n));
-      panes.forEach(function (p) { p.hidden = Number(p.dataset.step) !== current; });
-      all('.stepper .step', wiz).forEach(function (st, i) {
-        var k = i + 1, num = st.querySelector('.n');
-        st.classList.toggle('done', k < current);
-        st.classList.toggle('on', k === current);
-        if (num) { num.innerHTML = k < current ? '<svg class="i sm" aria-hidden="true"><use href="#i-check"/></svg>' : String(k); }
-      });
-      prevBtn.hidden = current === 1;
-      nextBtn.hidden = current === total;
-      sendBtn.hidden = current !== total;
-      if (current === total) { fillReview(); fillFairness(); }
-      var pane = panes[current - 1], heading = pane.querySelector('h1');
-      pane.scrollTop = 0;
-      if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
-    };
-    prevBtn.addEventListener('click', function () { setStep(current - 1); });
-    nextBtn.addEventListener('click', function () {
-      var bad = all('input, textarea, select', panes[current - 1]).filter(function (el) { return !el.checkValidity(); })[0];
-      if (bad) { bad.reportValidity(); return; }
-      setStep(current + 1);
+    fairPart('refresh').addEventListener('click', function () {
+      var button = this;
+      button.classList.add('spinning');
+      var seen = new Promise(function (done) { setTimeout(done, 600); });     // long enough to be noticed
+      Promise.all([fillFairness(), seen]).then(function () { button.classList.remove('spinning'); });
     });
-    setStep(Number(wiz.dataset.start) || 1);
+    fillFairness();
   }
 
   // Counter-offer: each row of the diff shows their value, struck through, and yours once you change the field.
@@ -213,6 +194,25 @@
     el.classList.toggle('failed', state === 'failed');
   }
 
+  // My shop, Account: pick a shop (a chip or its bars) and what the chart shows.
+  document.addEventListener('click', function (e) {
+    var box = e.target.closest('[data-dealings]');
+    if (!box) { return; }
+    var metric = e.target.closest('[data-metric]'), pick = e.target.closest('[data-pick]');
+    if (metric) {
+      all('[data-metric]', box).forEach(function (b) { b.setAttribute('aria-pressed', b === metric ? 'true' : 'false'); });
+      all('[data-chart]', box).forEach(function (c) { c.hidden = c.dataset.chart !== metric.dataset.metric; });
+    } else if (pick) {
+      var id = pick.dataset.pick;
+      all('.chip[data-pick]', box).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.pick === id ? 'true' : 'false'); });
+      all('.bar-row', box).forEach(function (r) { r.classList.toggle('dim', id !== 'all' && r.dataset.pick !== id); });
+      all('[data-partner-card]', box).forEach(function (c) {
+        c.hidden = c.getAttribute('data-partner-card') !== id;
+        if (!c.hidden && id !== 'all') { c.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+      });
+    }
+  });
+
   // Offline: no service worker yet, so this only says so and hides again when the connection returns.
   var offlineNote = document.getElementById('offline-note');
   if (offlineNote) {
@@ -220,6 +220,127 @@
     window.addEventListener('online', showOffline);
     window.addEventListener('offline', showOffline);
     showOffline();
+  }
+
+  // Address search on the shop form: type, then pick a suggestion, which fills the hidden latitude and longitude.
+  // Typing in the address or city afterwards clears them, so the map pin never disagrees with the text. A pin the
+  // owner dropped on the map (static/js/pin_map.js, shown when the search cannot help) is kept while they type.
+  var addressBox = document.querySelector('[data-address-search]');
+  if (addressBox) {
+    var shopForm = addressBox.form;
+    var cityBox = shopForm.elements.city, latBox = shopForm.elements.latitude, lonBox = shopForm.elements.longitude;
+    var suggestions = document.createElement('ul'), searchNote = document.createElement('span');
+    suggestions.className = 'suggest';
+    suggestions.setAttribute('aria-label', 'Matching addresses');
+    searchNote.className = 'hint';
+    searchNote.setAttribute('role', 'status');
+    addressBox.parentNode.insertBefore(suggestions, addressBox.nextSibling);
+    addressBox.parentNode.insertBefore(searchNote, suggestions.nextSibling);
+    if (latBox.value) { searchNote.textContent = 'Location set.'; }
+    var searchTimer, searchTurn = 0;
+    var tellMap = function (name) { addressBox.dispatchEvent(new CustomEvent(name)); };
+    var clearPick = function () {
+      if (!shopForm.dataset.pinned) { latBox.value = ''; lonBox.value = ''; }
+    };
+    // A new shop: picking a business also sets the category, until the owner chooses one.
+    var categoryBox = shopForm.elements.category, categoryNote = null;
+    if (addressBox.hasAttribute('data-fill-category')) {
+      var firstCategory = categoryBox.value;
+      categoryNote = document.createElement('span');
+      categoryNote.className = 'hint';
+      categoryNote.setAttribute('role', 'status');
+      categoryBox.parentNode.appendChild(categoryNote);
+      categoryBox.addEventListener('change', function () {
+        categoryNote.textContent = '';
+        categoryNote = null;
+      });
+    }
+    // The typing search sometimes knows only the street. Then ask once for the exact house.
+    var findExact = function (place, turn) {
+      var streetOnly = function () {
+        if (turn !== searchTurn) { return; }
+        searchNote.textContent = 'Only the street was found, so your map pin may be off.';
+        tellMap('address-pin');
+      };
+      searchNote.textContent = 'Finding the exact spot...';
+      var query = new URLSearchParams({address: place.address, city: place.city, state: place.state});
+      fetch(addressBox.dataset.addressExact + '?' + query)
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (d) {
+          if (turn !== searchTurn) { return; }     // the owner has typed or picked something else since
+          if (!d.position) { streetOnly(); return; }
+          latBox.value = d.position.lat;
+          lonBox.value = d.position.lon;
+          searchNote.textContent = 'Location set.';
+        })
+        .catch(streetOnly);
+    };
+    var choose = function (place) {
+      addressBox.value = place.address;
+      if (place.city) { cityBox.value = place.city; }
+      tellMap('address-found');
+      latBox.value = place.lat;
+      lonBox.value = place.lon;
+      if (categoryNote) {
+        categoryBox.value = place.category || firstCategory;
+        categoryNote.textContent = place.category ? 'Category set from the map. Change it if that is wrong.' : '';
+      }
+      suggestions.textContent = '';
+      searchNote.textContent = 'Location set.';
+      searchTurn += 1;
+      if (place.approximate) { findExact(place, searchTurn); }
+    };
+    var showMatches = function (places) {
+      searchNote.textContent = places.length
+        ? 'Choose your address. Data \u00a9 OpenStreetMap contributors.'
+        : 'No match. Add the city, or try the street name.';
+      if (places.length) {                   // a choice is on offer, so a dropped pin gives way to it
+        tellMap('address-found');
+        clearPick();
+      }
+      places.forEach(function (place) {
+        var item = document.createElement('li'), button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = place.label;      // textContent, so map data can never run as HTML
+        button.addEventListener('click', function () { choose(place); });
+        item.appendChild(button);
+        suggestions.appendChild(item);
+      });
+    };
+    addressBox.addEventListener('input', function () {
+      var text = addressBox.value.trim(), turn = ++searchTurn;
+      clearPick();
+      clearTimeout(searchTimer);
+      suggestions.textContent = '';
+      searchNote.textContent = '';
+      if (text.length < 4) { return; }
+      searchTimer = setTimeout(function () {       // wait for a pause in typing, to be fair to the free service
+        searchNote.textContent = 'Searching...';
+        fetch(addressBox.dataset.addressSearch + '?q=' + encodeURIComponent(text))
+          .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, data: d}; }); })
+          .then(function (res) {
+            if (turn !== searchTurn) { return; }   // the text changed while this search was running
+            if (!res.ok) {
+              searchNote.textContent = res.data.error;
+              tellMap('address-pin');
+              return;
+            }
+            showMatches(res.data.results);
+          })
+          .catch(function () {
+            if (turn !== searchTurn) { return; }
+            searchNote.textContent = 'Could not search. Try again.';
+            tellMap('address-pin');
+          });
+      }, 500);
+    });
+    cityBox.addEventListener('input', function () {
+      if (shopForm.dataset.pinned) { return; }
+      clearPick();
+      searchTurn += 1;
+      suggestions.textContent = '';
+      searchNote.textContent = 'Type in the address box to choose your address again.';
+    });
   }
 
   // "Draft with AI" on the new-deal form.
@@ -239,6 +360,8 @@
             if (el) { el.value = terms[key]; }
           });
           document.getElementById('id_message').value = res.data.message;
+          // Filling a field from here fires no event, so ask the fairness card to look again.
+          document.getElementById('id_discount_percent').dispatchEvent(new Event('change'));
           var src = (res.data.sources && res.data.sources.length) ? ' Grounded in playbook: ' + res.data.sources.join(', ') + '.' : '';
           setStatus(draftStatus, res.data.source === 'ai'
             ? 'Draft filled in.' + src + ' Review and edit before sending.'
@@ -260,7 +383,7 @@
           setStatus(coachStatus, '');
           document.getElementById('coach-text').textContent = res.data.explanation;
           document.getElementById('coach-source').textContent = res.data.source === 'ai'
-            ? 'Written by AI from numbers the app computed. Numbers were checked.'
+            ? 'The comparison is written by the app. The suggestion is written by AI.'
             : 'Built-in explanation (' + res.data.reason + ')';
           document.getElementById('coach-out').hidden = false;
         })

@@ -12,7 +12,7 @@ from accounts.models import Shop
 from deals import services
 from deals.models import DealMessage
 
-from .helpers import DealTestCase, make_shop, make_terms, make_user
+from .helpers import DealTestCase, make_shop, make_terms, make_user, make_admin
 
 
 class QueryCountTests(DealTestCase):
@@ -74,8 +74,9 @@ class QueryCountTests(DealTestCase):
     def test_stats_query_count_does_not_grow_with_data(self):
         for i in range(5):  # a category is only listed from 5 shops (STATS_MIN_GROUP)
             make_shop(f'Bakery {i}', category='bakery')
-        small = self.queries(reverse('deals:stats'), self.cafe_owner)
+        admin = make_admin()
+        small = self.queries(reverse('deals:stats'), admin)
         for i in range(5, 17):
             make_shop(f'Extra {i}', category='bakery')
-        large = self.queries(reverse('deals:stats'), self.cafe_owner)
+        large = self.queries(reverse('deals:stats'), admin)
         self.assertEqual(small, large)

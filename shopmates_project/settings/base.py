@@ -92,12 +92,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'shopmates_project.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+# A laptop uses the SQLite file. A host that sets DATABASE_URL (Render) uses that Postgres database:
+# Render's free web service loses local files on every restart, so SQLite cannot live there.
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+if DATABASE_URL:
+    import dj_database_url
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True)}
+else:
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'db.sqlite3'}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -129,6 +131,8 @@ CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
         'LOCATION': 'django_cache',
+        # Above the default of 300, so saved address searches do not push out the rate-limit counts.
+        'OPTIONS': {'MAX_ENTRIES': 5000},
     }
 }
 
@@ -205,12 +209,22 @@ STATS_MIN_GROUP = env_int('STATS_MIN_GROUP', 5)  # hide stats groups with fewer 
 AI_API_KEY = get_env('AI_API_KEY', default='')
 AI_API_MODEL = get_env('AI_API_MODEL', default='gemini-3.1-flash-lite')
 AI_API_BASE_URL = get_env('AI_API_BASE_URL', default='https://generativelanguage.googleapis.com/v1beta/openai/')
+AI_EMBEDDING_MODEL = get_env('AI_EMBEDDING_MODEL', default='gemini-embedding-001')   # compares shop descriptions
 AI_TIMEOUT_SECONDS = env_int('AI_TIMEOUT_SECONDS', 15)
 AI_DRAFT_LIMIT_PER_HOUR = env_int('AI_DRAFT_LIMIT_PER_HOUR', 10)  # per user
 
-# Deal Radar: also list nearby shops from OpenStreetMap (one cached Overpass request).
-# False means the radar page makes no outside call and shows ShopMates shops only.
+# Deal Radar: also list nearby shops from OpenStreetMap. The owner's browser asks the service below
+# (ai/osm.py says why) and the reply is kept for 7 days. False means no outside search at all.
 RADAR_OSM_ENABLED = env_bool('RADAR_OSM_ENABLED', True)
+RADAR_OSM_URL = 'https://overpass-api.de/api/interpreter'
+RADAR_PLACES_LIMIT_PER_HOUR = env_int('RADAR_PLACES_LIMIT_PER_HOUR', 60)  # replies saved per user
+RADAR_LIMIT_PER_DAY = env_int('RADAR_LIMIT_PER_DAY', 200)  # Radar views per user; the day starts at midnight Central
+
+# Address search on the shop form (accounts/geocode.py). The service is free and needs no key.
+ADDRESS_SEARCH_URL = 'https://photon.komoot.io/api/'                  # suggestions while typing
+ADDRESS_EXACT_URL = 'https://nominatim.openstreetmap.org/search'      # one lookup for the picked address
+ADDRESS_SEARCH_NEAR = (40.1106, -88.2284)    # results near here (Champaign) are listed first
+ADDRESS_SEARCH_LIMIT_PER_HOUR = env_int('ADDRESS_SEARCH_LIMIT_PER_HOUR', 200)  # per user
 
 # ---------------------------------------------------------------------------
 # Logging. Console for the dev server and the host's log viewer, plus a rotating

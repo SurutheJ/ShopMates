@@ -1,0 +1,10 @@
+<div class="hours" role="group" aria-label="Opening hours">
+  {% if widget.unread %}<span class="hint">Saved as: {{ widget.unread }}. Enter days and times to replace it.</span>{% endif %}
+  <div class="hours-days" role="group" aria-label="Days open">
+    {% for day in widget.days %}<label class="check"><input type="checkbox" name="{{ widget.name }}_day_{{ day.number }}" aria-label="{{ day.name }}"{% if day.ticked %} checked{% endif %}> {{ day.short }}</label>{% endfor %}
+  </div>
+  <div class="hours-times">
+    <label class="hint">Opens <input class="input" type="time" name="{{ widget.name }}_from" value="{{ widget.start }}"></label>
+    <label class="hint">Closes <input class="input" type="time" name="{{ widget.name }}_to" value="{{ widget.end }}"></label>
+  </div>
+</div>

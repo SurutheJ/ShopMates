@@ -2,6 +2,7 @@
 import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -9,7 +10,7 @@ from django.utils import timezone
 from accounts.models import Shop
 from accounts.test_public_screens import PortedScreenMixin, visible_scrolls
 from deals import services
-from deals.tests.helpers import DealTestCase, make_shop, make_user
+from deals.tests.helpers import DealTestCase, make_shop, make_user, make_admin
 
 
 class VoucherScreenTests(PortedScreenMixin, DealTestCase):
@@ -116,6 +117,7 @@ class PendingAndErrorScreenTests(PortedScreenMixin, TestCase):
 class StatsScreenTests(PortedScreenMixin, DealTestCase):
     def test_totals_are_design_stat_tiles_in_a_ported_screen(self):
         self.active_deal()
+        self.client.force_login(make_admin())
         html = self.page(reverse('deals:stats'))
         self.assert_ported(html)
         self.assertEqual(len(re.findall(r'<div class="stat[ "]', html)), 3)
@@ -147,6 +149,9 @@ class SummaryAndCardScreenTests(DealTestCase):
         self.assertEqual(len(visible_scrolls(html)), 1)
         self.assertIn('class="btn back"', html)
         self.assertIn('class="tbl"', html)
+        self.assertIn('The app writes the comparison; the AI adds one suggestion.', html)
+        self.assertIn('The comparison is written by the app. The suggestion is written by AI.',
+                      (settings.BASE_DIR / 'static/js/app.js').read_text())
         for ident in ('coach-btn', 'coach-status', 'coach-out', 'coach-text', 'coach-source'):
             self.assertIn(f'id="{ident}"', html)
         self.assertIn('Download CSV', html)

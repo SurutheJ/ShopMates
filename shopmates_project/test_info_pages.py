@@ -1,0 +1,122 @@
+"""The Terms and Conditions page, the worked example at /demo/, and smooth scrolling."""
+import re
+
+from django.conf import settings
+from django.test import TestCase
+from django.urls import reverse
+
+from accounts.test_public_screens import PortedScreenMixin
+from deals.models import Deal
+from deals.tests.helpers import DealTestCase, make_shop, make_user
+
+
+class TermsPageTests(PortedScreenMixin, TestCase):
+    def sign_in_owner(self):
+        owner = make_user('owner')
+        make_shop('Cafe', owner)
+        self.client.force_login(owner)
+
+    def test_terms_need_a_signed_in_user(self):
+        response = self.client.get('/terms/')
+        self.assertRedirects(response, f"{reverse('account_login')}?next=/terms/")
+
+    def test_terms_carry_no_class_project_or_lawyer_note(self):
+        self.sign_in_owner()
+        html = self.page('/terms/')
+        self.assert_ported(html)
+        self.assertIn('<h1>Terms and Conditions</h1>', html)
+        for words in ('class project', 'INFO 490', 'lawyer'):
+            self.assertNotIn(words, html)
+
+    def test_terms_name_every_outside_service_that_receives_data(self):
+        self.sign_in_owner()
+        html = self.page('/terms/')
+        for service in ('Gemini', 'Photon', 'Nominatim', 'OpenStreetMap', 'Google', 'Render'):
+            self.assertIn(service, html)
+
+    def test_the_only_link_is_on_the_my_shop_account_tab(self):
+        self.assertNotIn('/terms/', self.page(reverse('home')))
+        self.sign_in_owner()
+        html = self.page(reverse('accounts:shop_edit') + '?tab=account')
+        self.assertIn('href="/terms/"', html)
+
+    def test_sign_up_asks_for_no_consent(self):
+        html = self.page(reverse('account_signup'))
+        self.assertNotIn('Terms', html)
+        self.assertNotIn('type="checkbox"', html)
+
+
+class DemoPageTests(PortedScreenMixin, TestCase):
+    def test_the_example_is_public_labelled_made_up_and_linked_from_the_landing_page(self):
+        html = self.page('/demo/')
+        self.assert_ported(html)
+        self.assertIn('Both shops are made up', html)
+        self.assertIn('href="/demo/"', self.page(reverse('home')))
+
+    def test_the_figures_come_from_the_fairness_calculator(self):
+        html = self.page('/demo/')
+        for figure in ('$132.00', '$240.00', '45%', '17%'):
+            self.assertIn(figure, html)
+
+    def test_each_step_can_be_jumped_to(self):
+        html = self.page('/demo/')
+        for n in range(1, 6):
+            self.assertIn(f'href="#step-{n}"', html)
+            self.assertIn(f'id="step-{n}"', html)
+
+    def test_viewing_the_example_creates_nothing(self):
+        self.page('/demo/')
+        self.assertEqual(Deal.objects.count(), 0)
+
+
+class SmoothScrollTests(TestCase):
+    def test_the_scroll_region_is_smooth_only_for_people_who_allow_motion(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('@media (prefers-reduced-motion:no-preference){.scroll{scroll-behavior:smooth}}', css)
+
+
+class NoRepeatedAccountButtonsTests(TestCase):
+    """The landing, sign-up and log-in pages have their own buttons, so the top bar does not repeat them."""
+
+    def top_bar(self, url):
+        return re.search(r'<header class="topbar">(.*?)</header>', self.client.get(url).content.decode(), re.S).group(1)
+
+    def test_top_bar_has_no_log_in_or_sign_up_there(self):
+        for url in (reverse('home'), reverse('account_signup'), reverse('account_login'), '/demo/'):
+            top = self.top_bar(url)
+            self.assertNotIn(f'href="{reverse("account_login")}"', top, url)
+            self.assertNotIn(f'href="{reverse("account_signup")}"', top, url)
+
+    def test_the_landing_button_is_short_enough_for_one_line(self):
+        html = self.client.get(reverse('home')).content.decode()
+        self.assertIn(f'<a class="btn" href="{reverse("account_signup")}">Sign up</a>', html)
+
+
+class AuthFormSpacingTests(TestCase):
+    def test_fields_on_sign_up_and_log_in_are_spaced_apart(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('#signup-form,#login-form{display:flex;flex-direction:column;gap:var(--s-3)}', css)
+
+
+class NarrowTopBarTests(TestCase):
+    def test_a_narrow_phone_drops_the_wordmark_when_the_top_bar_has_buttons(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('@media (max-width:389px){.topbar:has(.btn) .wordmark{display:none}}', css)
+
+
+class TermsBackButtonTests(DealTestCase):
+    def test_an_owner_goes_back_to_the_account_tab(self):
+        self.client.force_login(self.cafe_owner)
+        self.assertContains(self.client.get(reverse('terms')),
+                            f'<a class="btn ghost block" href="{reverse("accounts:shop_edit")}?tab=account">Back to My shop</a>')
+
+    def test_someone_without_a_shop_goes_back_home(self):
+        self.client.force_login(make_user('no_shop'))
+        self.assertContains(self.client.get(reverse('terms')), f'<a class="btn ghost block" href="{reverse("home")}">Back</a>')
+
+
+class NarrowPhoneWrapTests(TestCase):
+    def test_tabs_and_the_discover_title_stay_on_one_line_on_a_narrow_phone(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('#s-discover h1{font-size:var(--fs-lg)}', css)
+        self.assertIn('.seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}', css)

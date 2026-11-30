@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import segno
+from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.contrib import messages
 from django.db.models import Q
@@ -22,7 +23,7 @@ from shopmates_project.links import absolute_url
 from shopmates_project.timeutil import local_iso
 
 from . import charts, services, throttle
-from .fairness import fairness
+from .fairness import ASSUMED_MARGIN, EXPECTED_SENT_PER_MONTH, fairness
 from .forms import DealTermsForm, MessageForm, RedeemForm
 from .models import Deal, DealMessage, Redemption, Voucher
 from .services import DealError, RedeemError
@@ -130,7 +131,7 @@ def _renewable_deal(request, recipient):
 
 
 def _spend_note(mine, theirs):
-    """One sentence for the wizard when the two shops' typical spends differ by 40% or more (the app's lopsided threshold), else ''."""
+    """One sentence for the proposal form when the two shops' typical spends differ by 40% or more (the app's lopsided threshold), else ''."""
     a, b = mine.typical_order_value, theirs.typical_order_value
     if abs(a - b) / max(a, b) < 0.4:
         return ''
@@ -408,13 +409,10 @@ def ai_draft(request):
 # Fairness estimate (plain math in fairness.py, no AI)
 # ---------------------------------------------------------------------------
 
-ASSUMED_MARGIN = Decimal('50')
-
-
 @owner_required
 @require_POST
 def fairness_preview(request, partner_id):
-    """What each shop is estimated to earn from the terms in the wizard: this shop (a) against the partner (b)."""
+    """What each shop is estimated to earn from the terms on the proposal form: this shop (a) against the partner (b)."""
     partner = get_object_or_404(Shop, pk=partner_id, status=Shop.Status.APPROVED)
     if partner.pk == request.shop.pk:
         raise Http404('Pick a different shop')
@@ -436,6 +434,9 @@ def fairness_preview(request, partner_id):
 
     result = fairness(side(request.shop, mine), side(partner, theirs), months=max(1, round(days / 30)))
     result['margin_assumed'] = request.shop.margin_pct is None or partner.margin_pct is None
+    months = result['months']
+    result['basis'] = (f"Counts {result['a']['redemptions']} customers per shop over {months} month{'' if months == 1 else 's'}: "
+                       f'{EXPECTED_SENT_PER_MONTH} a month, or the cap if that is lower.')
     return JsonResponse(result)
 
 
@@ -575,8 +576,11 @@ def redeem(request):
 
 
 # ---------------------------------------------------------------------------
-# Public stats page
+# App-wide totals, for the site admin
 # ---------------------------------------------------------------------------
 
+@login_required
 def stats_page(request):
+    if not request.user.is_staff:
+        return render(request, 'accounts/forbidden.html', {'message': 'Only a site admin can see these totals.'}, status=403)
     return render(request, 'deals/stats.html', {'stats': public_stats()})

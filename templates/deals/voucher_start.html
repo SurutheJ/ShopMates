@@ -14,7 +14,7 @@
     {% if available %}
       <div class="card">
         <p><b>{{ version.offer_text }}</b></p>
-        <p class="muted sm">{{ honoring.address }}, {{ honoring.city }}{% if honoring.hours %}<br>{{ honoring.hours }}{% endif %}</p>
+        <p class="muted sm">{{ honoring.address }}, {{ honoring.city }}{% if honoring.hours %}<br>{{ honoring.hours_label }}{% endif %}</p>
       </div>
       {% if error %}<div class="banner bad" role="alert">{{ error }}</div>{% endif %}
       <p class="xs muted">Show the code at the counter. It works once and expires in a day.</p>
