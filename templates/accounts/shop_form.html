@@ -10,7 +10,7 @@
   <script src="{% static 'js/pin_map.js' %}" defer></script>
 {% endblock %}
 
-{# designv2 "me" screen. The design's pitch and tags, notification switches, data export, account deletion, AI usage and Terms are not built, so they are not shown. #}
+{# designv2 "me" screen. The design's pitch and tags, notification switches, data export, account deletion and AI usage are not built, so they are not shown. #}
 {% block screen %}
 {% if creating %}
 <section class="screen active narrow" id="s-setup">
@@ -99,6 +99,7 @@
     <h3>All of ShopMates</h3>
     <p class="muted sm">Anonymous totals, no shop names</p>
     {% include "deals/_public_stats.html" %}
+    <a class="btn ghost block" href="{% url 'terms' %}">Terms and Conditions</a>
     <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="btn ghost block" type="submit">Log out</button></form>
   </div>
 

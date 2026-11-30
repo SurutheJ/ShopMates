@@ -1,0 +1,63 @@
+"""The Terms and Conditions page, the worked example at /demo/, and smooth scrolling."""
+from django.conf import settings
+from django.test import TestCase
+from django.urls import reverse
+
+from accounts.test_public_screens import PortedScreenMixin
+from deals.models import Deal
+from deals.tests.helpers import make_shop, make_user
+
+
+class TermsPageTests(PortedScreenMixin, TestCase):
+    def test_terms_are_public_and_say_they_were_not_reviewed_by_a_lawyer(self):
+        html = self.page('/terms/')
+        self.assert_ported(html)
+        self.assertIn('<h1>Terms and Conditions</h1>', html)
+        self.assertIn('not been reviewed by a lawyer', html)
+
+    def test_terms_name_every_outside_service_that_receives_data(self):
+        html = self.page('/terms/')
+        for service in ('Gemini', 'Photon', 'Nominatim', 'OpenStreetMap', 'Google', 'Render'):
+            self.assertIn(service, html)
+
+    def test_my_shop_account_tab_and_the_landing_page_link_to_the_terms(self):
+        self.assertIn('href="/terms/"', self.page(reverse('home')))
+        owner = make_user('owner')
+        make_shop('Cafe', owner)
+        self.client.force_login(owner)
+        html = self.page(reverse('accounts:shop_edit') + '?tab=account')
+        self.assertIn('href="/terms/"', html)
+
+    def test_sign_up_asks_for_no_consent(self):
+        html = self.page(reverse('account_signup'))
+        self.assertNotIn('Terms', html)
+        self.assertNotIn('type="checkbox"', html)
+
+
+class DemoPageTests(PortedScreenMixin, TestCase):
+    def test_the_example_is_public_labelled_made_up_and_linked_from_the_landing_page(self):
+        html = self.page('/demo/')
+        self.assert_ported(html)
+        self.assertIn('Both shops are made up', html)
+        self.assertIn('href="/demo/"', self.page(reverse('home')))
+
+    def test_the_figures_come_from_the_fairness_calculator(self):
+        html = self.page('/demo/')
+        for figure in ('$132.00', '$240.00', '45%', '17%'):
+            self.assertIn(figure, html)
+
+    def test_each_step_can_be_jumped_to(self):
+        html = self.page('/demo/')
+        for n in range(1, 6):
+            self.assertIn(f'href="#step-{n}"', html)
+            self.assertIn(f'id="step-{n}"', html)
+
+    def test_viewing_the_example_creates_nothing(self):
+        self.page('/demo/')
+        self.assertEqual(Deal.objects.count(), 0)
+
+
+class SmoothScrollTests(TestCase):
+    def test_the_scroll_region_is_smooth_only_for_people_who_allow_motion(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('@media (prefers-reduced-motion:no-preference){.scroll{scroll-behavior:smooth}}', css)
