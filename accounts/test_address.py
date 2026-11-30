@@ -81,9 +81,13 @@ class SearchTests(TestCase):
             self.assertEqual(len(geocode.search('104 mulberry')), 1)
 
 
-def exact_reply(house_number='610', lat='40.1103753', lon='-88.2301111'):
+def found(house_number='610', city='Champaign', lat='40.1103753', lon='-88.2301111', city_key='city'):
+    return {'lat': lat, 'lon': lon, 'address': {'house_number': house_number, city_key: city}}
+
+
+def exact_reply(*matches, **one):
     response = mock.Mock()
-    response.json.return_value = [{'lat': lat, 'lon': lon, 'address': {'house_number': house_number}}]
+    response.json.return_value = list(matches) or [found(**one)]
     return response
 
 
@@ -103,7 +107,7 @@ class ExactPositionTests(TestCase):
         self.assertEqual(url, 'https://nominatim.openstreetmap.org/search')
         self.assertEqual(kwargs['params'], {
             'street': '610 East Green Street', 'city': 'Champaign', 'state': 'Illinois',
-            'countrycodes': 'us', 'format': 'jsonv2', 'addressdetails': 1, 'limit': 3})
+            'countrycodes': 'us', 'format': 'jsonv2', 'addressdetails': 1, 'limit': 10})
         self.assertEqual(kwargs['timeout'], 5)
         self.assertIn('User-Agent', kwargs['headers'])
 
@@ -116,6 +120,20 @@ class ExactPositionTests(TestCase):
                 self.assertIsNone(self.exact(address))
                 self.assertIsNone(self.exact(address))
             get.assert_called_once()
+
+    def test_the_same_number_in_another_city_is_not_used(self):
+        elsewhere = found(city='Urbana', lat='40.110921', lon='-88.201140')
+        with mock.patch(GET, return_value=exact_reply(elsewhere, found())):
+            self.assertEqual(self.exact(), {'lat': 40.110375, 'lon': -88.230111})
+        self.next_second()
+        with mock.patch(GET, return_value=exact_reply(elsewhere)):
+            self.assertIsNone(self.exact('612 East Green Street'))
+
+    def test_a_town_or_village_counts_as_the_city(self):
+        for number, key in (('11', 'town'), ('12', 'village')):
+            self.next_second()
+            with mock.patch(GET, return_value=exact_reply(found(number, 'savoy', city_key=key))):
+                self.assertIsNotNone(self.exact(f'{number} Main Street', 'Savoy'), key)
 
     def test_without_a_house_number_or_a_city_nothing_is_asked(self):
         with mock.patch(GET) as get:

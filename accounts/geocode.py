@@ -88,6 +88,12 @@ def search(text):
     return results
 
 
+def _is_house(found, number, city):
+    """Nominatim also returns the same house number in neighboring cities, so both must match."""
+    town = found.get('city') or found.get('town') or found.get('village') or found.get('hamlet') or ''
+    return found.get('house_number', '').lower() == number.lower() and town.lower() == city.lower()
+
+
 def exact(address, city, state):
     """
     {'lat', 'lon'} of one street address the owner picked, or None when the house is not
@@ -107,12 +113,11 @@ def exact(address, city, state):
         response = requests.get(
             settings.ADDRESS_EXACT_URL, headers=HEADERS, timeout=TIMEOUT_SECONDS,
             params={'street': address, 'city': city, 'state': state, 'countrycodes': 'us',
-                    'format': 'jsonv2', 'addressdetails': 1, 'limit': 3})
+                    'format': 'jsonv2', 'addressdetails': 1, 'limit': 10})
         response.raise_for_status()
         position = next(
             ({'lat': round(float(found['lat']), 6), 'lon': round(float(found['lon']), 6)}
-             for found in response.json()
-             if found['address'].get('house_number', '').lower() == number.group(1).lower()), {})
+             for found in response.json() if _is_house(found['address'], number.group(1), city)), {})
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
         return None
     cache.set(key, position, SAVE_SECONDS)
