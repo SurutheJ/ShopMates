@@ -4,11 +4,12 @@ import re
 from django.test import override_settings
 from django.urls import reverse
 
-from .helpers import DealTestCase
+from .helpers import DealTestCase, make_admin
 
 
 class StatsPageTests(DealTestCase):
     def page(self):
+        self.client.force_login(make_admin())
         response = self.client.get(reverse('deals:stats'))
         self.assertEqual(response.status_code, 200)
         return response.content.decode()

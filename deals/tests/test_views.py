@@ -15,7 +15,7 @@ from .helpers import DealTestCase, TEST_PASSWORD, make_shop, make_terms, make_us
 
 class PublicPageTests(DealTestCase):
     def test_public_pages_load_logged_out(self):
-        for name in ('home', 'deals:stats', 'account_login', 'account_signup'):
+        for name in ('home', 'account_login', 'account_signup'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
 
     def test_private_pages_redirect_to_login(self):

@@ -15,7 +15,6 @@ from ai import embeddings, osm
 from ai.matching import pros_and_cons
 from ai.radar import radar as radar_results
 from deals.results import shop_results
-from deals.stats import public_stats
 from deals.throttle import allow
 from shopmates_project.links import absolute_url
 
@@ -71,7 +70,6 @@ def _my_shop(request, tab='profile', form=None, staff_form=None):
         'memberships': saved.memberships.select_related('user').order_by('role', 'user__username'),
         'tips': profile_tips(saved),
         'results': shop_results(saved),
-        'stats': public_stats(),
     })
 
 

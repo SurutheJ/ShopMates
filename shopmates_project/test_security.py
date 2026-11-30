@@ -46,7 +46,7 @@ class NoInlineScriptTests(DealTestCase):
     def test_public_pages(self):
         deal = self.active_deal()
         voucher = services.issue_voucher(deal, self.cafe)
-        for url in (reverse('home'), reverse('deals:stats'), reverse('account_login'), reverse('account_signup'),
+        for url in (reverse('home'), reverse('account_login'), reverse('account_signup'),
                     reverse('deals:voucher_start', args=[deal.proposer_token]),
                     reverse('deals:voucher_show', args=[voucher.code])):
             self.assert_no_inline_script(url)

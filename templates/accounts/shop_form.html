@@ -96,9 +96,6 @@
 
   <div class="scroll" data-pane="d"{% if tab != 'account' %} hidden{% endif %}>
     {% include "accounts/_dealings.html" %}
-    <h3>All of ShopMates</h3>
-    <p class="muted sm">Anonymous totals, no shop names</p>
-    {% include "deals/_public_stats.html" %}
     <a class="btn ghost block" href="{% url 'terms' %}">Terms and Conditions</a>
     <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="btn ghost block" type="submit">Log out</button></form>
   </div>

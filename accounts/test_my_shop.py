@@ -64,7 +64,7 @@ class OnlyWorkingControlsTests(MyShopCase):
 
     def test_account_has_the_totals_and_log_out(self):
         pane = self.pane(self.html(), 'd')
-        self.assertIn('<h3>All of ShopMates</h3>', pane)
+        self.assertNotIn('All of ShopMates', pane)
         self.assertIn(f'<form method="post" action="{reverse("account_logout")}"', pane)
 
 

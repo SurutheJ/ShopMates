@@ -3,7 +3,7 @@ from unittest import mock
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from deals.tests.helpers import make_shop, make_user
+from deals.tests.helpers import make_shop, make_user, make_admin
 
 
 class ErrorPageTests(TestCase):
@@ -23,6 +23,7 @@ class ErrorPageTests(TestCase):
 
     def test_500_uses_our_page_and_leaks_nothing(self):
         client = Client(raise_request_exception=False)
+        client.force_login(make_admin())
         with mock.patch('deals.views.public_stats', side_effect=RuntimeError('secret db detail')):
             response = client.get(reverse('deals:stats'))
         self.assertEqual(response.status_code, 500)
@@ -40,6 +41,7 @@ class ErrorPageTests(TestCase):
 
     def test_403_uses_our_page(self):
         from django.core.exceptions import PermissionDenied
+        self.client.force_login(make_admin())
         with mock.patch('deals.views.public_stats', side_effect=PermissionDenied):
             response = self.client.get(reverse('deals:stats'))
         self.assertEqual(response.status_code, 403)

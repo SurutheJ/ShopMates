@@ -48,6 +48,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I24 | The Account tab shows the app-wide anonymous totals in place, and a chart of the owner's own customers and estimated profit by partner with the figures for a chosen shop (changed 2026-11-29) | No extra screen. Per-shop figures cover only the owner's own deals; other shops' numbers stay private. The public stats page is unchanged |
 | I25 | The deal coach's comparison (who sent and paid more, whether it looks fair) is written by the app; the model adds one renewal suggestion, refused if it uses numbers or reports results (changed 2026-11-29) | A live answer named the wrong shop and passed the number check |
 | I26 | Terms and Conditions are linked from the My shop Account tab and need a signed-in user. No consent step at sign-up. A public worked example is at `/demo/` (changed 2026-11-30) | Team choice. Open question 4 still covers data export and deletion |
+| I27 | App-wide totals are for the site admin only: `/stats/` needs an admin account and the Account tab shows only the owner's own figures (changed 2026-11-30, replaces the totals part of I24) | They tell one owner nothing about their own shop. `/api/stats/` stays public for now |
 
 ## Open
 

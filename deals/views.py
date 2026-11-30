@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import segno
+from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.contrib import messages
 from django.db.models import Q
@@ -575,8 +576,11 @@ def redeem(request):
 
 
 # ---------------------------------------------------------------------------
-# Public stats page
+# App-wide totals, for the site admin
 # ---------------------------------------------------------------------------
 
+@login_required
 def stats_page(request):
+    if not request.user.is_staff:
+        return render(request, 'accounts/forbidden.html', {'message': 'Only a site admin can see these totals.'}, status=403)
     return render(request, 'deals/stats.html', {'stats': public_stats()})

@@ -42,24 +42,13 @@ class AccountStatsCase(DealTestCase):
             chart, re.S)]
 
 
-class AppWideTotalsTests(AccountStatsCase):
-    def test_are_shown_in_the_tab_instead_of_on_another_page(self):
+class AccountTabTests(AccountStatsCase):
+    def test_log_out_is_on_the_tab_and_app_wide_totals_are_not(self):
         self.trade()
         html = self.account()
-        self.assertIn('<h3>All of ShopMates</h3>', html)
-        tiles = dict((label, value) for value, label in
-                     re.findall(r'<div class="stat[^"]*"><b>(\d+)</b><span>([^<]+)</span>', html))
-        self.assertEqual((tiles['shops'], tiles['deals started'], tiles['redemptions']), ('2', '1', '3'))
-        self.assertIn('so no single shop can be identified', html)
-        self.assertNotIn('App-wide stats', html)
+        self.assertNotIn('All of ShopMates', html)
         self.assertNotRegex(html, r'<a class="row" href="%s"' % reverse('deals:stats'))
         self.assertIn(f'<form method="post" action="{reverse("account_logout")}"', html)
-
-    def test_the_public_page_still_works_for_visitors(self):
-        self.client.logout()
-        response = self.client.get(reverse('deals:stats'))
-        self.assertContains(response, 'Shopmates in numbers')
-        self.assertContains(response, 'so no single shop can be identified')
 
 
 class MyDealingsTests(AccountStatsCase):
