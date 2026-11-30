@@ -62,10 +62,11 @@
       {% with field=form.terms %}{% include "partials/_field.html" %}{% endwith %}
 
       <div class="card" data-fairness="{% url 'deals:fairness' recipient.pk %}">
-        <div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><h3>Is it balanced?</h3><span class="badge" data-fair-label hidden></span></div>
+        <div class="fair-head"><h3>Is it balanced?</h3><span class="badge" data-fair-label hidden></span><button type="button" class="icon-btn" data-fair-refresh aria-label="Recalculate" title="Recalculate"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
         <dl class="kv" style="margin-top:12px" data-fair-profits></dl>
         <p class="sm" data-fair-text role="status"></p>
         <div class="callout bad" data-fair-blockers hidden></div>
+        <p class="sm muted" data-fair-basis hidden></p>
         <p class="sm muted">Estimate for negotiation, not a forecast. Assumes every redeemer is a new customer who spends the average ticket once.<span data-fair-assumed hidden> A margin of 50% is assumed where a shop has not set one.</span></p>
       </div>
       <div class="field"><label for="id_message">Add a note (optional)</label><textarea class="input" name="message" id="id_message" rows="3" maxlength="1000">{{ message }}</textarea></div>

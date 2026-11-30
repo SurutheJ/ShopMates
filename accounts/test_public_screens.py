@@ -67,9 +67,9 @@ class SignupScreenTests(PortedScreenMixin, TestCase):
         for field_id in ('id_username', 'id_email', 'id_password1', 'id_password2'):
             self.assertRegex(html, rf'<input[^>]*class="input"[^>]*id="{field_id}"|<input[^>]*id="{field_id}"[^>]*class="input"')
 
-    def test_terms_and_privacy_are_marked_coming_soon_because_no_such_pages_exist(self):
+    def test_there_is_no_terms_link_because_no_such_page_exists(self):
         html = self.page(reverse('account_signup'))
-        self.assertIn('data-soon="Terms and Privacy"', html)
+        self.assertNotIn('Terms and Privacy', html)
 
     def test_a_bad_signup_shows_the_field_error_in_the_design_style(self):
         make_user('taken')

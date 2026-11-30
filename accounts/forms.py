@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -14,8 +15,14 @@ class ShopForm(forms.ModelForm):
         fields = ['name', 'category', 'address', 'city', 'hours', 'time_zone', 'description', 'typical_order_value',
                   'margin_pct', 'latitude', 'longitude']
         # Filled by the address search (static/js/app.js), never typed.
-        widgets = {'latitude': forms.HiddenInput, 'longitude': forms.HiddenInput}
-        help_texts = {'address': 'Start typing, then choose your address from the list.'}
+        widgets = {'latitude': forms.HiddenInput, 'longitude': forms.HiddenInput,
+                   'description': forms.Textarea(attrs={'rows': 3})}
+        labels = {'typical_order_value': 'Typical order value ($)', 'margin_pct': 'Profit margin (%)'}
+        help_texts = {
+            'address': 'Start typing, then choose your address from the list.',
+            'margin_pct': 'The share of a sale left after the cost of what you sold. Only used for the '
+                          'fairness estimate, which assumes 50% if this is empty.',
+        }
 
     def __init__(self, *args, location_optional=False, **kwargs):
         """location_optional: the address search is not working, so a shop may be saved without a position."""
@@ -24,9 +31,16 @@ class ShopForm(forms.ModelForm):
         self.fields['hours'].widget.saved = self.instance.hours
         for field in self.fields.values():
             field.widget.attrs['class'] = 'input'   # the designv2 field style
-        self.fields['address'].widget.attrs.update(
+        address = self.fields['address'].widget.attrs
+        address.update(
             {'data-address-search': reverse('accounts:address_search'),
-             'data-address-exact': reverse('accounts:address_exact'), 'autocomplete': 'off'})
+             'data-address-exact': reverse('accounts:address_exact'), 'autocomplete': 'off',
+             'data-map-center': ','.join(map(str, settings.ADDRESS_SEARCH_NEAR))})     # for dropping a pin
+        if location_optional:
+            address['data-search-down'] = True
+        # A new shop's category follows a picked business, unless the owner has chosen another one.
+        if self.instance.pk is None and self['category'].value() == Shop.Category.CAFE:
+            address['data-fill-category'] = True
 
     def clean(self):
         cleaned = super().clean()

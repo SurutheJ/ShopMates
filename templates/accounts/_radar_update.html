@@ -1,0 +1,6 @@
+{# Sent after the browser's OpenStreetMap search: static/js/radar_places.js swaps these into radar.html. #}
+{% include "accounts/_radar_few.html" %}
+<div id="radar-cards-new">
+{% include "accounts/_radar_cards.html" %}
+</div>
+{{ points|json_script:"radar-points" }}

@@ -20,7 +20,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from ai.osm import HEADERS
+from ai.osm import HEADERS, category_for
 
 TIMEOUT_SECONDS = 5
 SAVE_SECONDS = 24 * 3600
@@ -30,6 +30,15 @@ ASK_FOR = 10                # some answers are dropped (cities, repeats), so ask
 SHOW = 5
 BUSY_KEY = 'address-exact-busy'
 BUSY_SECONDS = 2            # the database cache rounds expiry down to a whole second, so 2 means at least 1
+
+
+def _category(found):
+    """Our category for a suggestion that is a business, or '' (for a plain address, a bank, an empty shop)."""
+    key, value = found.get('osm_key'), found.get('osm_value')
+    if key not in ('amenity', 'shop', 'leisure') or value == 'vacant':
+        return ''
+    category = category_for({key: value})
+    return '' if category == 'other' else category
 
 
 def _place(feature, typed_number):
@@ -53,13 +62,14 @@ def _place(feature, typed_number):
         label = f'{label} ({name})'
     lon, lat = feature['geometry']['coordinates']
     return {'label': label, 'address': address[:200], 'city': city[:80], 'state': found.get('state', ''),
-            'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'approximate': approximate}
+            'lat': round(float(lat), 6), 'lon': round(float(lon), 6), 'approximate': approximate,
+            'category': _category(found)}
 
 
 def search(text):
     """
-    Up to 5 places for the typed text, as dicts with label, address, city, state, lat, lon
-    and approximate. An empty list means no match (or too little text). None means the
+    Up to 5 places for the typed text, as dicts with label, address, city, state, lat, lon,
+    approximate and category (for a business). An empty list means no match (or too little text). None means the
     search service could not be used.
     """
     text = ' '.join(text.split())[:200]

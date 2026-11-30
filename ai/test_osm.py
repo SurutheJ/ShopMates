@@ -1,22 +1,24 @@
-"""OpenStreetMap lookups. No test here uses the network: `ai.osm.requests.post` is always replaced by a fake."""
+"""
+Nearby places from OpenStreetMap. The owner's browser asks the Overpass service (so a slow reply never
+ties up the web server) and posts the answer back to be checked, scored and saved. No test here uses
+the network.
+"""
 import json
 import re
 from datetime import timedelta
-from unittest import mock
 
-import requests
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.templatetags.static import static
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import OsmQueryCache, Shop
+from accounts.models import AIRequestLog, OsmQueryCache, Shop
 from ai import osm
 from ai.radar import radar
-from deals.tests.helpers import DealTestCase
+from deals.tests.helpers import DealTestCase, make_user
 
 LAT, LON = 40.1100, -88.2300
-KEY = 'overpass:40.110,-88.230:600'
 
 # A cut-down Overpass reply: a node, a way (its position is under "center"), and two entries to skip.
 REPLY = {'elements': [
@@ -32,71 +34,74 @@ PLACES = [
 ]
 
 
-def reply(data=REPLY):
-    response = mock.Mock()
-    response.json.return_value = data
-    return response
+def element(**changes):
+    return {**REPLY['elements'][0], **changes}
 
 
-def cached(places, days_old):
-    return OsmQueryCache.objects.create(key=KEY, payload=places, fetched_at=timezone.now() - timedelta(days=days_old))
+class QueryTests(SimpleTestCase):
+    def test_asks_for_shops_food_places_and_gyms_as_points_and_buildings(self):
+        query = osm.query(LAT, LON, 600)
+        # 75 m is added to the distance, because the position sent is rounded.
+        for kind in ('node', 'way'):
+            for what in ('["shop"]', '["amenity"~"^(cafe|restaurant|fast_food|bar|ice_cream)$"]',
+                         '["leisure"~"^(fitness_centre|sports_centre)$"]'):
+                self.assertIn(f'{kind}(around:675,40.110,-88.230){what}["name"];', query)
+        self.assertTrue(query.startswith('[out:json][timeout:25];'))
+        self.assertTrue(query.endswith('out center tags 60;'))
+
+    def test_only_a_rounded_position_is_in_the_query(self):
+        query = osm.query(40.113432, -88.216597, 300)
+        self.assertIn('(around:375,40.113,-88.217)', query)
+        self.assertNotIn('40.113432', query)
+        self.assertNotIn('88.216597', query)
 
 
-class NearbyTests(TestCase):
-    def test_one_polite_request_then_the_result_is_cached(self):
-        with mock.patch('ai.osm.requests.post', return_value=reply()) as post:
-            places, unavailable = osm.nearby(LAT, LON, 600)
-        self.assertEqual(places, PLACES)
-        self.assertFalse(unavailable)
-        post.assert_called_once()
-        (url,), kwargs = post.call_args
-        self.assertEqual(url, 'https://overpass-api.de/api/interpreter')
-        self.assertEqual(kwargs['timeout'], 8)
-        self.assertEqual(kwargs['headers'], {'User-Agent': 'ShopMates-CoursePilot/1.0 (INFO 490 class project)'})
-        query = kwargs['data']['data']
-        self.assertIn('node(around:600,40.11,-88.23)["shop"]["name"];', query)
-        self.assertIn('way(around:600,40.11,-88.23)["shop"]["name"];', query)
-        self.assertIn('["amenity"~"^(cafe|restaurant|fast_food|bar|ice_cream)$"]["name"];', query)
-        self.assertTrue(query.rstrip().endswith('out center tags 60;'))
-        self.assertEqual(OsmQueryCache.objects.get(key=KEY).payload, PLACES)
+class SavedPlacesTests(TestCase):
+    def setUp(self):
+        self.user = make_user('mapper')
 
-    def test_cache_hit_makes_no_call(self):
-        cached(PLACES, days_old=6)
-        with mock.patch('ai.osm.requests.post') as post:
-            self.assertEqual(osm.nearby(LAT, LON, 600), (PLACES, False))
-        post.assert_not_called()
+    def age(self, days):
+        OsmQueryCache.objects.update(fetched_at=timezone.now() - timedelta(days=days))
 
-    def test_nearby_points_share_one_cache_entry(self):
-        cached(PLACES, days_old=1)
-        with mock.patch('ai.osm.requests.post') as post:
-            self.assertEqual(osm.nearby(40.1102, -88.2298, 600), (PLACES, False))
-        post.assert_not_called()
+    def test_nothing_saved_yet(self):
+        self.assertEqual(osm.saved(self.user, LAT, LON, 600), ([], False))
 
-    def test_cache_older_than_7_days_is_fetched_again(self):
-        cached([], days_old=8)
-        with mock.patch('ai.osm.requests.post', return_value=reply()) as post:
-            self.assertEqual(osm.nearby(LAT, LON, 600), (PLACES, False))
-        post.assert_called_once()
-        entry = OsmQueryCache.objects.get(key=KEY)
-        self.assertEqual(entry.payload, PLACES)
-        self.assertLess(timezone.now() - entry.fetched_at, timedelta(minutes=1))
+    def test_a_reply_is_checked_saved_and_given_back_for_7_days(self):
+        self.assertEqual(osm.save(self.user, LAT, LON, 600, REPLY), PLACES)
+        self.assertEqual(osm.saved(self.user, LAT, LON, 600), (PLACES, True))
+        self.assertEqual(osm.saved(self.user, 40.1102, -88.2298, 600), (PLACES, True))     # same rounded spot
+        self.assertEqual(osm.saved(self.user, LAT, LON, 300), ([], False))
+        self.age(days=8)
+        self.assertEqual(osm.saved(self.user, LAT, LON, 600), (PLACES, False))             # old: still shown, asked again
 
-    def test_stale_cache_is_used_when_the_request_fails(self):
-        cached(PLACES, days_old=30)
-        with mock.patch('ai.osm.requests.post', side_effect=requests.Timeout):
-            self.assertEqual(osm.nearby(LAT, LON, 600), (PLACES, False))
+    def test_saving_again_replaces_the_old_answer(self):
+        osm.save(self.user, LAT, LON, 600, REPLY)
+        osm.save(self.user, LAT, LON, 600, {'elements': []})
+        self.assertEqual(osm.saved(self.user, LAT, LON, 600), ([], True))
+        self.assertEqual(OsmQueryCache.objects.count(), 1)
 
-    def test_no_cache_and_a_failed_request_gives_nothing_and_the_flag(self):
-        bad_status = reply()
-        bad_status.raise_for_status.side_effect = requests.HTTPError('504')
-        bad_json = reply()
-        bad_json.json.side_effect = ValueError('not json')
-        for failure in ({'side_effect': requests.ConnectionError}, {'side_effect': requests.Timeout},
-                        {'return_value': bad_status}, {'return_value': bad_json},
-                        {'return_value': reply({'remark': 'runtime error'})}):
-            with mock.patch('ai.osm.requests.post', **failure):
-                self.assertEqual(osm.nearby(LAT, LON, 600), ([], True), failure)
+    def test_what_one_user_sends_is_never_shown_to_another(self):
+        osm.save(self.user, LAT, LON, 600, REPLY)
+        self.assertEqual(osm.saved(make_user('other_mapper'), LAT, LON, 600), ([], False))
+
+    def test_a_reply_that_is_not_a_result_is_refused(self):
+        for reply in (None, 'text', [], {}, {'elements': 'x'}, {'elements': [], 'remark': 'runtime error'}):
+            with self.assertRaises(ValueError, msg=repr(reply)):
+                osm.save(self.user, LAT, LON, 600, reply)
         self.assertFalse(OsmQueryCache.objects.exists())
+
+    def test_entries_that_could_break_the_page_are_left_out(self):
+        bad = [None, 'x', element(tags=None), element(tags={'name': 7, 'shop': 'books'}), element(lat='north'),
+               element(lat=None), element(lat=float('nan')), element(lat=200), element(lon=-500),
+               element(id='11'), element(type='<script>'), element(tags={'name': 'x', 'shop': ['a']})]
+        places = osm.save(self.user, LAT, LON, 600, {'elements': bad + [REPLY['elements'][0]]})
+        self.assertEqual([p['name'] for p in places], ['x', 'Corner Books'])
+        self.assertEqual(places[0]['category'], 'other')      # a tag that is not text is ignored
+
+    def test_long_names_are_cut_and_no_more_than_60_places_are_kept(self):
+        many = [element(id=n, tags={'name': 'A' * 500, 'shop': 'books'}) for n in range(80)]
+        places = osm.save(self.user, LAT, LON, 600, {'elements': many})
+        self.assertEqual((len(places), len(places[0]['name'])), (60, 120))
 
 
 class CategoryTests(SimpleTestCase):
@@ -164,59 +169,140 @@ class RadarScreenOsmTests(DealTestCase):
         self.books.save()
         self.client.force_login(self.cafe_owner)
 
-    def html(self, post_kwargs, **params):
-        with mock.patch('ai.osm.requests.post', **post_kwargs) as self.post:
-            return self.client.get(reverse('accounts:radar'), params).content.decode()
+    def page(self, **params):
+        return self.client.get(reverse('accounts:radar'), params).content.decode()
 
-    def test_unregistered_shop_gets_an_invite_button_and_no_propose_link(self):
-        html = self.html({'return_value': reply({'elements': REPLY['elements'][1:2]})})
-        self.assertIn('Slice House', html)
+    def send(self, reply=REPLY, query='?radius=600&category=', client=None, ms=1500):
+        return (client or self.client).post(reverse('accounts:radar_places') + query,
+                                            json.dumps({'reply': reply, 'ms': ms}), content_type='application/json')
+
+    def search_tag(self, html):
+        found = re.search(r'<p id="radar-search"[^>]*>', html)
+        return found.group() if found else ''
+
+    def test_the_first_view_shows_shopmates_shops_and_leaves_the_map_search_to_the_browser(self):
+        html = self.page()
+        self.assertIn('Pageturner', html)
+        self.assertNotIn('Slice House', html)
+        tag = self.search_tag(html)
+        self.assertIn('data-url="https://overpass-api.de/api/interpreter"', tag)
+        self.assertIn('around:675,40.110,-88.230', tag)
+        self.assertIn('data-save="/radar/places/?radius=600&amp;category="', tag)
+        self.assertIn('data-failed="Showing ShopMates shops only"', tag)
+        self.assertNotIn('data-have-saved', tag)
+        self.assertIn('Looking for more shops on OpenStreetMap', html)
+        self.assertIn('name="csrfmiddlewaretoken"', html)
+        self.assertIn(static('js/radar_places.js'), html)
+
+    def test_the_reply_comes_back_as_scored_cards(self):
+        response = self.send({'elements': REPLY['elements'][1:2]})
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertNotIn('<html', html)
+        self.assertIn('id="radar-cards-new"', html)
+        self.assertIn('Pageturner', html)
         self.assertIn('data-copy="Hi Slice House, I run Green Cafe nearby. I would like to set up a '
                       'customer-sharing deal with you through ShopMates. Join here: https://shop.example.com/"', html)
         self.assertIn('data-copy-status="radar-copy-status"', html)
-        self.assertIn('id="radar-copy-status"', html)
         self.assertEqual(html.count('>Invite</button>'), 1)
         self.assertEqual(html.count('Propose a deal</a>'), 1)      # only the registered Pageturner
         self.assertEqual(html.count('>View</a>'), 1)
         self.assertIn('Not on ShopMates yet', html)
         points = json.loads(re.search(r'<script id="radar-points" type="application/json">(.*?)</script>', html).group(1))
-        # cafe + restaurant ("other") prior 0.50, 111 m away: 16.875 + 25.483 + 12.5 = 54.86 -> 55
+        # cafe + restaurant prior 0.35, 111 m away: 11.813 + 25.483 + 12.5 = 49.80 -> 50
         self.assertIn({'id': 'way/22', 'name': 'Slice House', 'lat': 40.111, 'lon': -88.23,
-                       'score': 55, 'tier': 'Possible', 'registered': False}, points['shops'])
-        self.assertNotIn('Showing ShopMates shops only', html)
+                       'score': 50, 'tier': 'Possible', 'registered': False}, points['shops'])
 
-    def test_overpass_down_and_nothing_cached_shows_the_banner(self):
-        html = self.html({'side_effect': requests.Timeout})
-        self.assertIn('Showing ShopMates shops only', html)
-        self.assertIn('Pageturner', html)
-        self.assertNotIn('>Invite</button>', html)
+    def test_the_next_view_uses_the_saved_places_and_asks_for_nothing(self):
+        self.send()
+        html = self.page()
+        self.assertIn('Slice House', html)
+        self.assertEqual(self.search_tag(html), '')
+
+    def test_old_places_are_shown_while_new_ones_are_asked_for(self):
+        self.send()
+        OsmQueryCache.objects.update(fetched_at=timezone.now() - timedelta(days=30))
+        html = self.page()
+        self.assertIn('Slice House', html)
+        self.assertIn('data-have-saved', self.search_tag(html))
+
+    def test_a_failed_search_is_logged_and_nothing_is_saved(self):
+        for reply in (None, {'remark': 'too busy', 'elements': []}):
+            self.assertEqual(self.send(reply, ms=60000).status_code, 422)
+        self.assertEqual(self.client.post(reverse('accounts:radar_places'), 'not json',
+                                          content_type='application/json').status_code, 422)
+        self.assertFalse(OsmQueryCache.objects.exists())
+        self.assertEqual(list(AIRequestLog.objects.values_list('feature', 'source', 'status').distinct()),
+                         [('radar-map', 'openstreetmap', 'fallback')])
+
+    def test_how_long_the_search_took_is_logged(self):
+        self.send(ms=28000)
+        row = AIRequestLog.objects.get()
+        self.assertEqual((row.feature, row.status, row.latency_ms), ('radar-map', 'ok', 28000))
+        for odd, kept in ((-5, 0), ('long', 0), (10 ** 12, 600000)):
+            self.send(ms=odd)
+            self.assertEqual(AIRequestLog.objects.order_by('pk').last().latency_ms, kept, odd)
 
     def test_osm_copy_of_a_registered_shop_is_not_shown_twice(self):
         twin = {'type': 'node', 'id': 55, 'lat': 40.1121, 'lon': LON, 'tags': {'name': 'Pageturner', 'shop': 'books'}}
         me = {'type': 'node', 'id': 66, 'lat': LAT, 'lon': LON, 'tags': {'name': 'Green Cafe', 'amenity': 'cafe'}}
-        html = self.html({'return_value': reply({'elements': [twin, me]})})
+        html = self.send({'elements': [twin, me]}).content.decode()
         self.assertEqual(html.count('<h3>Pageturner</h3>'), 1)
         self.assertNotIn('<h3>Green Cafe</h3>', html)
         self.assertNotIn('>Invite</button>', html)
 
     def test_category_filter_applies_to_osm_shops_too(self):
-        html = self.html({'return_value': reply()}, category='restaurant')
+        html = self.send(query='?radius=600&category=restaurant').content.decode()
         self.assertIn('Slice House', html)
         self.assertNotIn('Corner Books', html)
         self.assertNotIn('Pageturner', html)
+        self.assertNotIn('Corner Books', self.page(category='restaurant'))
 
-    def test_no_location_makes_no_outside_call(self):
+    def test_a_name_from_the_map_cannot_add_markup(self):
+        html = self.send({'elements': [element(tags={'name': '"><img src=x>', 'shop': 'books'})]}).content.decode()
+        self.assertNotIn('<img src=x>', html)
+
+    def test_only_a_signed_in_post_with_a_token_is_accepted(self):
+        self.assertEqual(self.client.get(reverse('accounts:radar_places')).status_code, 405)
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.cafe_owner)
+        self.assertEqual(self.send(client=strict).status_code, 403)
+        self.assertEqual(self.send(client=Client()).status_code, 302)
+        self.assertFalse(OsmQueryCache.objects.exists())
+
+    def test_an_oversized_reply_is_refused(self):
+        huge = {'elements': [element(tags={'name': 'A' * 400000, 'shop': 'books'})]}
+        self.assertEqual(self.send(huge).status_code, 413)
+        self.assertFalse(OsmQueryCache.objects.exists())
+
+    @override_settings(RADAR_PLACES_LIMIT_PER_HOUR=2)
+    def test_replies_are_limited_per_user(self):
+        self.assertEqual([self.send().status_code for _ in range(3)], [200, 200, 429])
+
+    def test_no_location_means_no_search(self):
         self.cafe.latitude = self.cafe.longitude = None
         self.cafe.save()
-        self.html({'return_value': reply()})
-        self.post.assert_not_called()
+        self.assertEqual(self.search_tag(self.page()), '')
+        self.assertEqual(self.send().status_code, 404)
 
     @override_settings(RADAR_OSM_ENABLED=False)
-    def test_switched_off_makes_no_outside_call_and_shows_no_banner(self):
-        html = self.html({'return_value': reply()})
-        self.post.assert_not_called()
-        self.assertNotIn('Showing ShopMates shops only', html)
+    def test_switched_off_means_no_search_and_no_saved_places(self):
+        osm.save(self.cafe_owner, LAT, LON, 600, REPLY)
+        html = self.page()
+        self.assertEqual(self.search_tag(html), '')
         self.assertNotIn('Slice House', html)
+        self.assertNotIn('radar_places.js', html.split('<body')[1])
+        self.assertEqual(self.send().status_code, 404)
+
+    def test_the_security_policy_lets_the_browser_reach_only_that_service(self):
+        policy = self.client.get(reverse('accounts:radar'))['Content-Security-Policy']
+        self.assertIn("connect-src 'self' https://overpass-api.de", policy.split('; '))
+
+    def test_the_browser_script_waits_a_minute_and_sends_the_site_name_as_referrer(self):
+        script = (settings.BASE_DIR / 'static/js/radar_places.js').read_text()
+        self.assertIn('60000', script)
+        self.assertIn("referrerPolicy: 'origin'", script)
+        self.assertIn('AbortController', script)
 
 
 class SettingTests(SimpleTestCase):

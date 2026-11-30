@@ -207,12 +207,16 @@ STATS_MIN_GROUP = env_int('STATS_MIN_GROUP', 5)  # hide stats groups with fewer 
 AI_API_KEY = get_env('AI_API_KEY', default='')
 AI_API_MODEL = get_env('AI_API_MODEL', default='gemini-3.1-flash-lite')
 AI_API_BASE_URL = get_env('AI_API_BASE_URL', default='https://generativelanguage.googleapis.com/v1beta/openai/')
+AI_EMBEDDING_MODEL = get_env('AI_EMBEDDING_MODEL', default='gemini-embedding-001')   # compares shop descriptions
 AI_TIMEOUT_SECONDS = env_int('AI_TIMEOUT_SECONDS', 15)
 AI_DRAFT_LIMIT_PER_HOUR = env_int('AI_DRAFT_LIMIT_PER_HOUR', 10)  # per user
 
-# Deal Radar: also list nearby shops from OpenStreetMap (one cached Overpass request).
-# False means the radar page makes no outside call and shows ShopMates shops only.
+# Deal Radar: also list nearby shops from OpenStreetMap. The owner's browser asks the service below
+# (ai/osm.py says why) and the reply is kept for 7 days. False means no outside search at all.
 RADAR_OSM_ENABLED = env_bool('RADAR_OSM_ENABLED', True)
+RADAR_OSM_URL = 'https://overpass-api.de/api/interpreter'
+RADAR_PLACES_LIMIT_PER_HOUR = env_int('RADAR_PLACES_LIMIT_PER_HOUR', 60)  # replies saved per user
+RADAR_LIMIT_PER_DAY = env_int('RADAR_LIMIT_PER_DAY', 30)  # Radar views per user; the day starts at midnight Central
 
 # Address search on the shop form (accounts/geocode.py). The service is free and needs no key.
 ADDRESS_SEARCH_URL = 'https://photon.komoot.io/api/'                  # suggestions while typing

@@ -1,0 +1,22 @@
+{# The Radar list. Used by radar.html and by _radar_update.html. #}
+        {% for r in results %}
+          <div class="row" style="cursor:default">
+            <span class="avatar cat--{{ r.shop.category }}" aria-hidden="true">{{ r.shop.initials }}</span>
+            <div class="grow{% if not r.registered %} muted{% endif %}">
+              <h3>{{ r.shop.name }}</h3>
+              <p class="muted sm" style="white-space:normal"><span class="tag cat--{{ r.shop.category }}">{{ r.shop.category_short }}</span>{% if not r.registered %} <span class="nowrap">&middot; Not on ShopMates yet</span>{% endif %}</p>
+              <p class="sm">{{ r.walk_minutes }} min walk</p>
+            </div>
+            <span class="badge {% if r.score >= 80 %}ok{% endif %}">{{ r.score }} &middot; {{ r.tier }}</span>
+          <div class="radar-actions">
+            {% if r.registered %}
+              <a class="btn ghost sm" href="{{ r.shop.get_absolute_url }}">View</a>
+              {% if can_propose %}<a class="btn ghost sm" href="{% url 'deals:new' r.shop.pk %}">Propose a deal</a>{% endif %}
+            {% else %}
+              <button class="btn ghost sm" type="button" data-copy="Hi {{ r.shop.name }}, I run {{ my_shop.name }} nearby. I would like to set up a customer-sharing deal with you through ShopMates. Join here: {{ site_url }}" data-copy-status="radar-copy-status">Invite</button>
+            {% endif %}
+          </div>
+          </div>
+        {% empty %}
+          <div class="empty"><div class="big"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></div><h2>No shops in range</h2><p class="sm">No shops with a location are within {{ radius }} m. Try a larger radius or another category.</p></div>
+        {% endfor %}

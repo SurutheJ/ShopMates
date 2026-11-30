@@ -56,7 +56,7 @@ class NoInlineScriptTests(DealTestCase):
         self.client.force_login(self.cafe_owner)
         for url in (reverse('deals:inbox'), reverse('accounts:discover'), self.books.get_absolute_url(),
                     deal.get_absolute_url(), reverse('deals:summary', args=[deal.pk]), reverse('deals:playbook'),
-                    reverse('deals:redeem'), reverse('accounts:shop_edit'), reverse('accounts:shop_staff'),
+                    reverse('deals:redeem'), reverse('accounts:shop_edit'),
                     reverse('deals:new', args=[self.books.pk])):
             self.assert_no_inline_script(url)
 

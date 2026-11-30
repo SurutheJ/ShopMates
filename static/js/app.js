@@ -71,26 +71,29 @@
     all('[data-tabs] [data-tab]').forEach(function (b) { if (b.dataset.tab === wantTab) { b.click(); } });
   }
 
-  // Proposal form (new and edit): the "Is it balanced?" card follows the terms. The server does the math
-  // (deals/fairness.py). A failure never blocks Send.
+  // Proposal form (new and edit): the "Is it balanced?" card follows the terms while they are typed, and its
+  // reload button asks again. The server does the math (deals/fairness.py). A failure never blocks Send.
   var fair = document.querySelector('[data-fairness]');
   if (fair) {
-    var fairTurn = 0;
+    var fairTurn = 0, fairTimer;
     var fairPart = function (name) { return fair.querySelector('[data-fair-' + name + ']'); };
     var fillFairness = function () {
+      clearTimeout(fairTimer);
       var turn = ++fairTurn;      // only the newest answer is shown
       var val = function (id) { return document.getElementById(id).value; };
-      var failed = function () {
+      var failed = function (why) {
         if (turn !== fairTurn) { return; }
-        fairPart('label').hidden = fairPart('blockers').hidden = true;
+        fairPart('label').hidden = fairPart('blockers').hidden = fairPart('basis').hidden = true;
         fairPart('profits').textContent = '';
-        fairPart('text').textContent = 'Could not estimate fairness';
+        fairPart('text').textContent = typeof why === 'string' ? why : 'Could not estimate fairness';
       };
       var body = new URLSearchParams({discount_percent: val('id_discount_percent'), cap: val('id_redemption_cap'),
                                       start_date: val('id_start_date'), end_date: val('id_end_date')});
       var csrf = document.querySelector('#deal-form [name=csrfmiddlewaretoken]').value;
-      fetch(fair.dataset.fairness, {method: 'POST', headers: {'X-CSRFToken': csrf}, body: body})
-        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      return fetch(fair.dataset.fairness, {method: 'POST', headers: {'X-CSRFToken': csrf}, body: body})
+        .then(function (r) {          // a refused value comes back with the reason in plain words
+          return r.json().then(function (d) { return r.ok ? d : Promise.reject(d.error); });
+        })
         .then(function (d) {
           if (turn !== fairTurn) { return; }
           var label = fairPart('label'), profits = fairPart('profits'), blockers = fairPart('blockers');
@@ -106,13 +109,28 @@
           fairPart('text').textContent = d.explanation + (d.note ? ' ' + d.note : '');
           blockers.textContent = d.blockers.join('. ');
           blockers.hidden = !d.blockers.length;
+          fairPart('basis').textContent = d.basis;
+          fairPart('basis').hidden = false;
           fairPart('assumed').hidden = !d.margin_assumed;
         })
         .catch(failed);
     };
+    var fillSoon = function () {      // wait for a pause in typing
+      clearTimeout(fairTimer);
+      fairTimer = setTimeout(fillFairness, 400);
+    };
     ['id_discount_percent', 'id_redemption_cap', 'id_start_date', 'id_end_date'].forEach(function (id) {
       var f = document.getElementById(id);
-      if (f) { f.addEventListener('change', fillFairness); }
+      if (f) {
+        f.addEventListener('input', fillSoon);
+        f.addEventListener('change', fillFairness);
+      }
+    });
+    fairPart('refresh').addEventListener('click', function () {
+      var button = this;
+      button.classList.add('spinning');
+      var seen = new Promise(function (done) { setTimeout(done, 600); });     // long enough to be noticed
+      Promise.all([fillFairness(), seen]).then(function () { button.classList.remove('spinning'); });
     });
     fillFairness();
   }
@@ -176,6 +194,25 @@
     el.classList.toggle('failed', state === 'failed');
   }
 
+  // My shop, Account: pick a shop (a chip or its bars) and what the chart shows.
+  document.addEventListener('click', function (e) {
+    var box = e.target.closest('[data-dealings]');
+    if (!box) { return; }
+    var metric = e.target.closest('[data-metric]'), pick = e.target.closest('[data-pick]');
+    if (metric) {
+      all('[data-metric]', box).forEach(function (b) { b.setAttribute('aria-pressed', b === metric ? 'true' : 'false'); });
+      all('[data-chart]', box).forEach(function (c) { c.hidden = c.dataset.chart !== metric.dataset.metric; });
+    } else if (pick) {
+      var id = pick.dataset.pick;
+      all('.chip[data-pick]', box).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.pick === id ? 'true' : 'false'); });
+      all('.bar-row', box).forEach(function (r) { r.classList.toggle('dim', id !== 'all' && r.dataset.pick !== id); });
+      all('[data-partner-card]', box).forEach(function (c) {
+        c.hidden = c.getAttribute('data-partner-card') !== id;
+        if (!c.hidden && id !== 'all') { c.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+      });
+    }
+  });
+
   // Offline: no service worker yet, so this only says so and hides again when the connection returns.
   var offlineNote = document.getElementById('offline-note');
   if (offlineNote) {
@@ -186,7 +223,8 @@
   }
 
   // Address search on the shop form: type, then pick a suggestion, which fills the hidden latitude and longitude.
-  // Typing in the address or city afterwards clears them, so the map pin never disagrees with the text.
+  // Typing in the address or city afterwards clears them, so the map pin never disagrees with the text. A pin the
+  // owner dropped on the map (static/js/pin_map.js, shown when the search cannot help) is kept while they type.
   var addressBox = document.querySelector('[data-address-search]');
   if (addressBox) {
     var shopForm = addressBox.form;
@@ -200,11 +238,29 @@
     addressBox.parentNode.insertBefore(searchNote, suggestions.nextSibling);
     if (latBox.value) { searchNote.textContent = 'Location set.'; }
     var searchTimer, searchTurn = 0;
-    var clearPick = function () { latBox.value = ''; lonBox.value = ''; };
+    var tellMap = function (name) { addressBox.dispatchEvent(new CustomEvent(name)); };
+    var clearPick = function () {
+      if (!shopForm.dataset.pinned) { latBox.value = ''; lonBox.value = ''; }
+    };
+    // A new shop: picking a business also sets the category, until the owner chooses one.
+    var categoryBox = shopForm.elements.category, categoryNote = null;
+    if (addressBox.hasAttribute('data-fill-category')) {
+      var firstCategory = categoryBox.value;
+      categoryNote = document.createElement('span');
+      categoryNote.className = 'hint';
+      categoryNote.setAttribute('role', 'status');
+      categoryBox.parentNode.appendChild(categoryNote);
+      categoryBox.addEventListener('change', function () {
+        categoryNote.textContent = '';
+        categoryNote = null;
+      });
+    }
     // The typing search sometimes knows only the street. Then ask once for the exact house.
     var findExact = function (place, turn) {
       var streetOnly = function () {
-        if (turn === searchTurn) { searchNote.textContent = 'Only the street was found, so your map pin may be off.'; }
+        if (turn !== searchTurn) { return; }
+        searchNote.textContent = 'Only the street was found, so your map pin may be off.';
+        tellMap('address-pin');
       };
       searchNote.textContent = 'Finding the exact spot...';
       var query = new URLSearchParams({address: place.address, city: place.city, state: place.state});
@@ -222,8 +278,13 @@
     var choose = function (place) {
       addressBox.value = place.address;
       if (place.city) { cityBox.value = place.city; }
+      tellMap('address-found');
       latBox.value = place.lat;
       lonBox.value = place.lon;
+      if (categoryNote) {
+        categoryBox.value = place.category || firstCategory;
+        categoryNote.textContent = place.category ? 'Category set from the map. Change it if that is wrong.' : '';
+      }
       suggestions.textContent = '';
       searchNote.textContent = 'Location set.';
       searchTurn += 1;
@@ -233,6 +294,10 @@
       searchNote.textContent = places.length
         ? 'Choose your address. Data \u00a9 OpenStreetMap contributors.'
         : 'No match. Add the city, or try the street name.';
+      if (places.length) {                   // a choice is on offer, so a dropped pin gives way to it
+        tellMap('address-found');
+        clearPick();
+      }
       places.forEach(function (place) {
         var item = document.createElement('li'), button = document.createElement('button');
         button.type = 'button';
@@ -255,13 +320,22 @@
           .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, data: d}; }); })
           .then(function (res) {
             if (turn !== searchTurn) { return; }   // the text changed while this search was running
-            if (!res.ok) { searchNote.textContent = res.data.error; return; }
+            if (!res.ok) {
+              searchNote.textContent = res.data.error;
+              tellMap('address-pin');
+              return;
+            }
             showMatches(res.data.results);
           })
-          .catch(function () { if (turn === searchTurn) { searchNote.textContent = 'Could not search. Try again.'; } });
+          .catch(function () {
+            if (turn !== searchTurn) { return; }
+            searchNote.textContent = 'Could not search. Try again.';
+            tellMap('address-pin');
+          });
       }, 500);
     });
     cityBox.addEventListener('input', function () {
+      if (shopForm.dataset.pinned) { return; }
       clearPick();
       searchTurn += 1;
       suggestions.textContent = '';

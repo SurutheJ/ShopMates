@@ -1,8 +1,11 @@
 """Address search for the shop form. No test here uses the network: `accounts.geocode.requests.get` is always replaced by a fake."""
+import re
 from unittest import mock
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -36,13 +39,25 @@ class SearchTests(TestCase):
         self.assertEqual(place, {
             'label': '104 East Mulberry Street, Chatham, Illinois 62629 (The Tap Room)',
             'address': '104 East Mulberry Street', 'city': 'Chatham', 'state': 'Illinois',
-            'lat': 40.1103, 'lon': -88.2295, 'approximate': False})
+            'lat': 40.1103, 'lon': -88.2295, 'approximate': False, 'category': ''})
 
     def test_a_street_match_keeps_the_typed_number_and_says_it_is_approximate(self):
         with mock.patch(GET, return_value=reply(STREET)):
             (place,) = geocode.search('610 east green street')
         self.assertEqual(place['address'], '610 East Green Street')
         self.assertTrue(place['approximate'])
+
+    def test_a_business_brings_its_category(self):
+        cases = [('amenity', 'cafe', 'cafe'), ('amenity', 'bar', 'restaurant'), ('shop', 'books', 'bookstore'),
+                 ('shop', 'bakery', 'bakery'), ('leisure', 'fitness_centre', 'fitness'), ('shop', 'clothes', 'retail'),
+                 # nothing is guessed for places that are not a business we know
+                 ('amenity', 'bank', ''), ('leisure', 'park', ''), ('building', 'yes', ''), ('shop', 'vacant', '')]
+        for number, (key, value, category) in enumerate(cases):
+            business = feature(type='house', housenumber='1', street='Oak Street', city='Champaign',
+                               osm_key=key, osm_value=value)
+            with mock.patch(GET, return_value=reply(business)):
+                (place,) = geocode.search(f'{number} oak street')
+            self.assertEqual(place['category'], category, (key, value))
 
     def test_cities_and_repeats_are_left_out_and_at_most_five_are_returned(self):
         houses = [feature(type='house', housenumber=str(n), street='Oak Street', city='Champaign') for n in range(8)]
@@ -207,6 +222,7 @@ class AddressSearchViewTests(TestCase):
         with mock.patch(GET, side_effect=requests.ConnectionError):
             response = self.client.get(self.url, {'q': '104 mulberry'})
         self.assertEqual(response.status_code, 503)
+        self.assertIn('Drop a pin on the map', response.json()['error'])
         self.assertIn('save without a location', response.json()['error'])
 
     @override_settings(ADDRESS_SEARCH_LIMIT_PER_HOUR=2)
@@ -242,6 +258,50 @@ class ShopLocationTests(TestCase):
         self.assertIn(f'data-address-search="{reverse("accounts:address_search")}"', html)
         self.assertNotIn('>Latitude', html)
         self.assertIn(f'data-address-exact="{reverse("accounts:address_exact")}"', html)
+
+    def tag(self, html, name):
+        return re.search(rf'<input[^>]*name="{name}"[^>]*>', html).group()
+
+    def test_only_a_new_shop_has_its_category_filled_from_the_address(self):
+        new = self.client.get(reverse('accounts:shop_create')).content.decode()
+        self.assertIn('data-fill-category', self.tag(new, 'address'))
+        self.create(self.picked)
+        edit = self.client.get(reverse('accounts:shop_edit')).content.decode()
+        self.assertNotIn('data-fill-category', self.tag(edit, 'address'))
+
+    def test_a_category_the_owner_chose_is_not_replaced_after_a_refused_save(self):
+        html = self.create({**self.data, 'category': 'salon'}).content.decode()
+        self.assertNotIn('data-fill-category', self.tag(html, 'address'))
+
+    def test_both_shop_forms_can_show_a_map_to_drop_a_pin(self):
+        for step in ('new', 'edit'):
+            name = 'accounts:shop_create' if step == 'new' else 'accounts:shop_edit'
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertIn('data-map-center="40.1106,-88.2284"', self.tag(html, 'address'), step)
+            self.assertNotIn('data-search-down', html, step)
+            self.assertIn(static('vendor/leaflet/leaflet.css'), html, step)
+            self.assertLess(html.index(static('vendor/leaflet/leaflet.js')), html.index(static('js/pin_map.js')), step)
+            if step == 'new':
+                self.create(self.picked)
+
+    def test_the_form_asks_for_the_pin_map_while_search_is_down(self):
+        self.fail_a_search()
+        html = self.client.get(reverse('accounts:shop_create')).content.decode()
+        self.assertIn('data-search-down', self.tag(html, 'address'))
+
+    def test_a_dropped_pin_is_saved_with_a_new_address(self):
+        self.create(self.picked)
+        self.fail_a_search()
+        self.edit({**self.picked, 'address': '9 Far Road', 'latitude': '40.2', 'longitude': '-88.3'})
+        shop = Shop.objects.get()
+        self.assertEqual((shop.address, shop.latitude, shop.longitude), ('9 Far Road', 40.2, -88.3))
+
+    def test_pin_map_script_credits_the_map_and_uses_the_theme_colours(self):
+        script = (settings.BASE_DIR / 'static/js/pin_map.js').read_text()
+        self.assertIn("'https://tile.openstreetmap.org/{z}/{x}/{y}.png'", script)
+        self.assertIn('\u00a9 OpenStreetMap contributors', script)
+        self.assertIn("referrerPolicy: 'origin'", script)
+        self.assertIsNone(re.search(r'#[0-9a-fA-F]{3,8}\b', script))
 
     def test_a_shop_cannot_be_registered_without_choosing_an_address(self):
         response = self.create(self.data)

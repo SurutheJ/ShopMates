@@ -68,8 +68,8 @@ Covers the negotiation rules, redemption rules (double use, caps, expiry, wrong 
 ```
 shopmates_project/   settings/{base,dev,prod}.py, urls.py
 accounts/            User, Shop, ShopMembership, access.py (decorators), discover and shop setup
-deals/               models, services.py (the rules), forms, views, api.py, stats.py, throttle.py
-ai/                  client.py (only file that calls the model), prompts.py, services.py, radar.py, matching.py
+deals/               models, services.py (the rules), forms, views, api.py, stats.py, results.py, throttle.py
+ai/                  client.py (only file that calls the model), prompts.py, services.py, radar.py, embeddings.py, matching.py
 templates/           base.html, partials/, account/ (login, signup, logout), accounts/, deals/
 static/              css, js, img, vendor/leaflet
 designv2/            design mockups
@@ -86,7 +86,9 @@ scripts/             check_targets.py (tap targets), load_test.py
 | `DISCOUNT_MAX_PERCENT` | 50 | Largest allowed discount |
 | `VOUCHER_TTL_HOURS` | 24 | How long a customer code stays valid |
 | `AI_API_KEY`, `AI_API_MODEL`, `AI_API_BASE_URL` | empty, `gemini-3.1-flash-lite`, Google's `v1beta/openai/` address | Live model; empty uses the built-in fallback |
-| `RADAR_OSM_ENABLED` | on | Radar looks up nearby places on OpenStreetMap; off shows ShopMates shops only |
+| `AI_EMBEDDING_MODEL` | `gemini-embedding-001` | Compares shop descriptions for Radar; run `python manage.py embed_shops` for shops not saved since |
+| `RADAR_OSM_ENABLED` | on | Radar has the browser look up nearby places on OpenStreetMap; off shows ShopMates shops only |
+| `RADAR_LIMIT_PER_DAY` | 30 | Radar views per user before it is blocked until midnight Central |
 
 ## Known limits
 

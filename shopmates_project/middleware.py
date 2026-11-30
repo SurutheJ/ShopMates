@@ -7,6 +7,10 @@ render with no static files. There is no report endpoint, so a blocked resource
 shows only in the browser console.
 """
 
+from urllib.parse import urlsplit
+
+from django.conf import settings
+
 POLICY = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
@@ -24,5 +28,6 @@ class ContentSecurityPolicyMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        response['Content-Security-Policy'] = POLICY
+        radar = urlsplit(settings.RADAR_OSM_URL)      # Deal Radar's nearby search runs in the browser
+        response['Content-Security-Policy'] = f"{POLICY}; connect-src 'self' {radar.scheme}://{radar.netloc}"
         return response

@@ -1,10 +1,10 @@
-"""Tests for the match score, playbook retrieval, deal coach and playbook Q&A."""
+"""Tests for playbook retrieval, deal coach, playbook Q&A and the Discover ranking."""
 
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Shop
-from ai import matching, playbook
+from ai import playbook
 from ai.client import AIError
 from ai.services import answer_playbook, explain_balance, suggest_renewal
 from deals import charts, services
@@ -24,52 +24,6 @@ class FakeClient:
 
 def shop(category='cafe', value=10, name='S'):
     return Shop(name=name, category=category, address='x', typical_order_value=value)
-
-
-class MatchScoreTests(SimpleTestCase):
-    def test_complementary_close_similar_spend_scores_high(self):
-        result = matching.match_score(shop('cafe', 9), shop('bookstore', 12), distance_miles=0.1)
-        self.assertGreaterEqual(result['score'], 85)
-        self.assertEqual(result['label'], 'Great match')
-
-    def test_same_category_scores_lower_than_complementary_at_same_distance(self):
-        same = matching.match_score(shop('cafe'), shop('cafe'), 0.2)['score']
-        other = matching.match_score(shop('cafe'), shop('bookstore'), 0.2)['score']
-        self.assertLess(same, other)
-
-    def test_far_shops_get_no_distance_credit(self):
-        near = matching.match_score(shop('cafe'), shop('bookstore'), 0.1)['score']
-        far = matching.match_score(shop('cafe'), shop('bookstore'), 5.0)['score']
-        self.assertGreater(near, far)
-
-    def test_unknown_distance_is_neutral_and_says_so(self):
-        result = matching.match_score(shop('cafe'), shop('bookstore'), None)
-        self.assertTrue(any('Distance unknown' in text for _, text in result['reasons']))
-        self.assertTrue(0 <= result['score'] <= 100)
-
-    def test_result_has_two_short_keywords_for_the_tile(self):
-        """The Discover tile shows these; the full sentences show when the tile is opened."""
-        good = matching.match_score(shop('cafe', 9), shop('bookstore', 10), 0.2)
-        self.assertEqual(good['keywords'], ['Readers + coffee', 'Similar spend'])
-        gap = matching.match_score(shop('cafe', 5), shop('bookstore', 50), 0.2)
-        self.assertEqual(gap['keywords'][1], 'Spend gap')
-        same = matching.match_score(shop('cafe'), shop('cafe'), 0.2)
-        self.assertEqual(same['keywords'][0], 'Same category')
-
-    def test_every_category_pair_has_a_short_keyword(self):
-        for pair in matching._FIT:
-            self.assertIn(pair, matching._KEYWORDS)
-            self.assertLessEqual(len(matching._KEYWORDS[pair]), 22, pair)
-
-    def test_big_spend_gap_is_flagged(self):
-        result = matching.match_score(shop('cafe', 5), shop('bookstore', 50), 0.2)
-        self.assertTrue(any(not ok and 'Spend differs' in text for ok, text in result['reasons']))
-
-    def test_score_is_always_in_range_and_symmetric_in_fit(self):
-        for a in Shop.Category.values:
-            for b in Shop.Category.values:
-                self.assertEqual(matching.category_fit(a, b)[0], matching.category_fit(b, a)[0])
-                self.assertTrue(0 <= matching.match_score(shop(a), shop(b), 0.4)['score'] <= 100)
 
 
 class PlaybookRetrievalTests(SimpleTestCase):
@@ -224,7 +178,7 @@ class FeatureViewTests(DealTestCase):
         self.books.save()
         self.client.force_login(self.cafe_owner)
         response = self.client.get(reverse('accounts:discover'))
-        self.assertContains(response, '&middot; Great<')   # the badge uses the short label, as in the design
+        self.assertContains(response, '&middot; Good<')    # the badge uses the short label, as in the design
         names = [r['shop'].name for r in response.context['results']]
         self.assertEqual(names[0], 'Pageturner')
 

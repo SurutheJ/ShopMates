@@ -30,13 +30,11 @@ class DiscoverScreenTests(DealTestCase):
     def test_header_actions_sit_side_by_side(self):
         self.assertIn('<div class="head-actions"><a class="icon-btn"', self.html())
 
-    def test_tile_shows_keywords_and_opens_to_the_full_reasons_and_a_view_button(self):
+    def test_tile_opens_to_a_view_button(self):
         html = self.html()
         tile = html[html.index('<details class="tile">'):html.index('</details>')]
         self.assertIn('<summary class="row">', tile)
-        self.assertRegex(tile, r'<p class="sm reason"[^>]*>[^<]*Readers \+ coffee')      # short keywords on the closed tile
         more = tile[tile.index('class="more"'):]
-        self.assertIn('Readers linger over coffee', more)                                # the full sentence inside
         self.assertIn('<a class="btn ghost sm" href="%s">View shop</a>' % self.books.get_absolute_url(), more)
         self.assertNotIn('<a class="row"', html)                                         # the tile is no longer one big link
 
@@ -128,10 +126,10 @@ class ShopScreenTests(DealTestCase):
         self.assertEqual([label for _, label in tiles], ['match', 'miles', 'typical spend'])
         self.assertEqual(tiles[2][0], '$20')
 
-    def test_why_this_match_card_lists_the_reasons(self):
+    def test_the_pros_and_cons_card_says_how_the_score_is_made(self):
         html = self.html(self.books)
-        self.assertIn('<h3>Why this match</h3>', html)
-        self.assertIn('Computed from your shop profiles, no AI involved', html)
+        self.assertIn('<h3>Pros and cons</h3>', html)
+        self.assertIn('45% category fit, 30% walking distance, 25% shared opening hours', html)
 
     def test_propose_a_deal_is_in_the_pinned_action_bar(self):
         html = self.html(self.books)
@@ -174,7 +172,7 @@ class RadarScreenTests(DealTestCase):
         self.assertIn('<h1>Deal Radar</h1>', html)
         self.assertIn('Pageturner', html)
         self.assertIn('64 &middot; Good', html)
-        self.assertIn('4 min walk, cafe + books are complementary', html)
+        self.assertIn('4 min walk', html)
         # Touch targets: the name is plain text; the two actions are 44px ghost buttons.
         self.assertIn('<h3>Pageturner</h3>', html)
         self.assertIn('<a class="btn ghost sm" href="%s">View</a>' % self.books.get_absolute_url(), html)
@@ -187,7 +185,7 @@ class RadarScreenTests(DealTestCase):
         row = html[html.index('<div class="row"'):]
         self.assertRegex(row, r'</div>\s*<span class="badge[^>]*>[^<]*</span>\s*<div class="radar-actions">\s*<a class="btn ghost sm" href="[^"]*">View</a>\s*<a class="btn ghost sm" href="[^"]*">Propose a deal</a>\s*</div>')
 
-    def test_card_shows_hours_together_and_shared_words(self):
+    def test_card_shows_the_score_and_walk_time_only(self):
         self.cafe.hours, self.cafe.description = 'Mon-Fri 7am-6pm', 'Students and study groups, mostly students.'
         self.cafe.save()
         self.books.hours, self.books.description = 'Mon-Sun 7am-8pm', 'Study groups of students.'
@@ -195,13 +193,8 @@ class RadarScreenTests(DealTestCase):
         html = self.get().content.decode()
         # fit 0.7358 (see ai/test_radar.py), walk 0.6988, hours 1.0: 33.109 + 20.965 + 25.0 = 79.07 -> 79
         self.assertIn('79 &middot; Good', html)
-        self.assertIn('4 min walk, open together 55 h/week, cafe + books are complementary, both mention students', html)
-        self.assertNotIn('not enough info', html)
-
-    def test_missing_description_is_marked_not_enough_info(self):
-        html = self.get().content.decode()
-        self.assertIn('hours unknown', html)
-        self.assertIn('audience: not enough info', html)
+        self.assertNotIn('open together', html)
+        self.assertNotIn('students', html.split('<section')[1])
 
     def test_category_filter_does_not_change_a_score(self):
         self.cafe.description = 'Students and study groups.'

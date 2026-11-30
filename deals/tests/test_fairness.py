@@ -1,7 +1,9 @@
 """The fairness calculator (plain Decimal math, no AI), its JSON endpoint, and the margin field it reads."""
+import re
 from datetime import timedelta
 from decimal import Decimal as D
 
+from django.conf import settings
 from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -116,6 +118,14 @@ class FairnessEndpointTests(DealTestCase):
         self.assertTrue(data['margin_assumed'])
         self.assertEqual(data['b']['profit'], '384.00')   # 40 x (50% - 10%) x $24
 
+    def test_says_how_many_customers_the_estimate_counts(self):
+        # This is why a higher cap or a few extra days can leave the numbers as they are.
+        self.assertEqual(self.client.post(self.url, self.data).json()['basis'],
+                         'Counts 40 customers per shop over 2 months: 20 a month, or the cap if that is lower.')
+        data = dict(self.data, cap=5, end_date=self.data['start_date'])
+        self.assertEqual(self.client.post(self.url, data).json()['basis'],
+                         'Counts 5 customers per shop over 1 month: 20 a month, or the cap if that is lower.')
+
     def test_a_short_deal_counts_as_one_month(self):
         self.data['end_date'] = self.data['start_date']
         self.assertEqual(self.client.post(self.url, self.data).json()['months'], 1)
@@ -161,6 +171,23 @@ class FairnessEndpointTests(DealTestCase):
         html = self.client.get(reverse('deals:new', args=[self.books.pk])).content.decode()
         self.assertIn('Is it balanced?', html)
         self.assertIn(f'data-fairness="{self.url}"', html)
+
+    def test_the_card_has_a_reload_button_that_does_not_submit_the_form(self):
+        html = self.client.get(reverse('deals:new', args=[self.books.pk])).content.decode()
+        card = html[html.index('data-fairness='):]
+        button = re.search(r'<button[^>]*data-fair-refresh[^>]*>(.*?)</button>', card, re.S)
+        self.assertIn('type="button"', button.group(0))
+        self.assertIn('aria-label="Recalculate"', button.group(0))
+        self.assertIn('href="#i-refresh"', button.group(1))
+        self.assertIn('id="i-refresh"', html)
+        self.assertIn('data-fair-basis', card)
+
+    def test_the_card_script_follows_typing_as_well_as_finished_changes(self):
+        script = (settings.BASE_DIR / 'static/js/app.js').read_text()
+        block = script[script.index("document.querySelector('[data-fairness]')"):script.index('// Counter-offer: each row')]
+        self.assertIn("addEventListener('input'", block)
+        self.assertIn("addEventListener('change'", block)
+        self.assertIn("fairPart('refresh').addEventListener('click'", block)
 
 
 class ShopMarginFormTests(SimpleTestCase):

@@ -108,7 +108,7 @@ class ShellStructureTests(DealTestCase):
     def test_owner_finds_stats_and_log_out_on_the_my_shop_page(self):
         self.client.force_login(self.cafe_owner)
         html = self.client.get(reverse('accounts:shop_edit')).content.decode()
-        self.assertIn(f'href="{reverse("deals:stats")}"', html)
+        self.assertIn('<h3>All of ShopMates</h3>', html)
         self.assertIn(f'<form method="post" action="{reverse("account_logout")}"', html)
         self.assertIn('csrfmiddlewaretoken', html)
 
@@ -160,7 +160,6 @@ class NavStateTests(DealTestCase):
         self.assertEqual(self.current(self.page(reverse('deals:redeem'))), ['Redeem'])
         self.assertEqual(self.current(self.page(reverse('deals:playbook'))), ['Playbook'])
         self.assertEqual(self.current(self.page(reverse('accounts:shop_edit'))), ['My shop'])
-        self.assertEqual(self.current(self.page(reverse('accounts:shop_staff'))), ['My shop'])
 
     def test_rail_marks_the_same_item_as_the_bottom_bar(self):
         html = self.page(reverse('deals:playbook'))
@@ -237,7 +236,7 @@ class OneH1PerPageTests(DealTestCase):
         deal = self.active_deal()
         urls = [reverse('deals:inbox'), reverse('accounts:discover'), self.books.get_absolute_url(),
                 deal.get_absolute_url(), reverse('deals:summary', args=[deal.pk]), reverse('deals:playbook'),
-                reverse('deals:redeem'), reverse('accounts:shop_edit'), reverse('accounts:shop_staff')]
+                reverse('deals:redeem'), reverse('accounts:shop_edit')]
         self.client.force_login(self.cafe_owner)
         for url in urls:
             self.assertEqual(self.count_h1(url), 1, url)

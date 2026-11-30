@@ -6,6 +6,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 from .geo import haversine_miles
 
@@ -66,6 +67,9 @@ class Shop(models.Model):
     )
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
+    # The description as numbers, for comparing by meaning (ai/embeddings.py). Never typed.
+    embedding = models.JSONField(null=True, blank=True, editable=False)
+    embedding_key = models.CharField(max_length=64, blank=True, editable=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -135,3 +139,30 @@ class OsmQueryCache(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class AIRequestLog(models.Model):
+    """
+    One use of a limited feature: who, which path answered and how long it took. It
+    holds no prompt, reply or shop data. Only Deal Radar writes to it so far.
+    """
+    class Status(models.TextChoices):
+        OK = 'ok', 'OK'
+        FALLBACK = 'fallback', 'Fallback'
+        ERROR = 'error', 'Error'
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    feature = models.CharField(max_length=20)
+    source = models.CharField(max_length=20)
+    status = models.CharField(max_length=10, choices=Status.choices)
+    latency_ms = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    def __str__(self):
+        return f'{self.feature} by {self.user} ({self.status})'
+
+    @classmethod
+    def used_today(cls, user, feature):
+        """Uses since midnight in the site's time zone."""
+        midnight = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+        return cls.objects.filter(user=user, feature=feature, created_at__gte=midnight).count()

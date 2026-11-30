@@ -6,7 +6,7 @@
 {% block screen %}
 <section class="screen active" id="s-shop" data-nav="discover">
   <div class="screen-head">
-    <a class="btn back" href="{% url 'accounts:discover' %}"><svg class="i sm" aria-hidden="true"><use href="#i-arrow-left"/></svg> Back</a>
+    <a class="btn back" href="{% if is_mine and my_membership.role == 'owner' %}{% url 'accounts:shop_edit' %}{% else %}{% url 'accounts:discover' %}{% endif %}"><svg class="i sm" aria-hidden="true"><use href="#i-arrow-left"/></svg> Back</a>
     {% if not is_mine %}<button class="btn ghost sm" type="button" data-soon="Report and block" aria-label="Report or block (coming soon)">Report</button>{% endif %}
   </div>
   <div style="display:flex;gap:12px;align-items:center">
@@ -23,12 +23,13 @@
       {% if not is_mine %}<div class="stat"><b>{% if distance is not None %}{{ distance|floatformat:1 }}{% else %}–{% endif %}</b><span>miles</span></div>{% endif %}
       <div class="stat warn"><b>${{ shop.typical_order_value|floatformat:"-2" }}</b><span>typical spend</span></div>
     </div>
-    {% if match %}
-      <div class="card"><h3>Why this match</h3>
-        <ul class="sm" style="margin:8px 0 0;padding-left:18px;display:grid;gap:4px">
-          {% for positive, text in match.reasons %}<li{% if not positive %} style="color:var(--warn)"{% endif %}>{{ text }}</li>{% endfor %}
-        </ul>
-        <p class="xs muted" style="margin-top:8px">{{ match.label }}. Score = 45% category fit, 35% walking distance, 20% spend balance. Computed from your shop profiles, no AI involved.</p>
+    {% if fit %}
+      <div class="card"><h3>Pros and cons</h3>
+        {% if fit.pros %}<h4>Pros</h4>
+        <ul class="sm points">{% for text in fit.pros %}<li>{{ text }}</li>{% endfor %}</ul>{% endif %}
+        {% if fit.cons %}<h4>Cons</h4>
+        <ul class="sm points cons">{% for text in fit.cons %}<li>{{ text }}</li>{% endfor %}</ul>{% endif %}
+        <p class="xs muted">{% if match %}{{ match.tier }} match. Score = 45% category fit, 30% walking distance, 25% shared opening hours; alike descriptions raise the category part. {% endif %}Typical spend is not part of the score.</p>
       </div>
     {% endif %}
   </div>

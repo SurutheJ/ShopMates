@@ -87,8 +87,11 @@ a{color:var(--teal-ink);font-weight:600}
 /* ---------- Additions: back button, wizards, states, diff, notifications, dashboards ---------- */
 .btn.back{min-height:var(--tap);padding:0 var(--s-4) 0 var(--s-3);background:var(--sand);color:var(--ink)}
 .btn.sm{min-height:var(--tap);padding:0 var(--s-4)}
+.badge.ai{background:var(--coral);color:var(--ink);padding:4px 10px}   /* marks a control that uses the AI model */
+.btn.has-tag{position:relative;padding-left:56px;padding-right:56px} .btn.has-tag .badge.ai{position:absolute;right:var(--s-3);top:50%;transform:translateY(-50%)}
 .app.bare{grid-template-rows:var(--topbar-h) minmax(0,1fr)} .app.bare .bottomnav,.app.bare .rail{display:none}
 @media (min-width:768px){ .app.bare{grid-template-columns:minmax(0,1fr)} }
+.field .help{font-size:var(--fs-xs);color:var(--muted)}
 .field .hint{font-size:var(--fs-xs);color:var(--muted)} .field .err,.field .error{font-size:var(--fs-sm);color:var(--danger);font-weight:700}
 .input.invalid{border-color:var(--danger)} select.input{appearance:auto}
 textarea.input{min-height:100px;padding:var(--s-3) var(--s-4);resize:none}
@@ -158,6 +161,8 @@ textarea.input{min-height:100px;padding:var(--s-3) var(--s-4);resize:none}
 @media (max-height:520px) and (orientation:landscape){ .screen{padding:var(--s-2) var(--s-4);gap:var(--s-2)} .screen h1{font-size:var(--fs-lg)} .screen-head p.muted{display:none} }
 
 .icon-btn{width:var(--tap);height:var(--tap);display:grid;place-items:center;border:0;background:none;border-radius:50%;color:var(--ink);cursor:pointer}
+.fair-head{display:flex;gap:var(--s-3);align-items:center} .fair-head h3{margin-right:auto} .fair-head .icon-btn{flex:none}   /* "Is it balanced?" and its reload button, never squeezed */
+.icon-btn.spinning .i{animation:spin .8s linear infinite}
 @media (max-height:520px) and (orientation:landscape){ .screen>div>h1+p.muted{display:none} }
 
 /* Short landscape (phone on its side): move navigation to a narrow icon rail so content keeps its height */
@@ -228,9 +233,30 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 @media (max-width:359px){ .hours-times .input{padding:0 var(--s-2)} .hours-times input::-webkit-calendar-picker-indicator{display:none} }   /* room for AM and PM; a tap still opens the picker */
 
 /* Address suggestions on the shop form */
+/* My shop, Account: your dealings. Series colours checked for colour blindness and contrast on white. */
+:root{--series-a:#D9542F;--series-b:#2563EB}   /* a: what comes to you; b: what goes to the partner */
+.dealings{display:flex;flex-direction:column;gap:var(--s-3)} .scroll>.dealings{flex:none}
+@media (min-width:768px){.dealings .chips{flex-wrap:wrap}}   /* no sideways scrolling to find a shop with a mouse */
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(26,20,16,.08),0 2px 8px rgba(26,20,16,.06)}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s-4);margin:0 0 var(--s-2);padding:0;list-style:none;font-size:var(--fs-sm)} .legend li{display:flex;align-items:center;gap:6px}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px} .key.a,.bar.a{background:var(--series-a)} .key.b,.bar.b{background:var(--series-b)}
+.bar-row{display:flex;flex-direction:column;gap:2px;width:100%;min-height:var(--tap);padding:var(--s-2);border:0;border-radius:var(--r-sm);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.bar-row:hover{background:var(--sand)} .bar-row:focus-visible{outline:3px solid var(--teal);outline-offset:2px} .bar-row.dim{opacity:.4}
+.bar-row .who{font-size:var(--fs-sm);font-weight:700} .bar-line{display:flex;align-items:center;gap:var(--s-2)}
+.track{position:relative;flex:1;height:10px} .track .bar{position:absolute;top:0;bottom:0;border-radius:0 4px 4px 0} .track .bar.neg{border-radius:4px 0 0 4px}
+.track .zero{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--muted);opacity:.5}
+.bar-line .val{min-width:64px;text-align:right;font-size:var(--fs-xs);color:var(--ink-2)}
+.as-table summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-size:var(--fs-sm);font-weight:700}
+#staff-form{display:flex;flex-direction:column;gap:var(--s-3)}
+#shop-form .field{margin-bottom:var(--s-4)}
+#shop-form .form-group{margin-bottom:var(--s-3);padding-top:var(--s-4);border-top:1px solid var(--line)} #shop-form .form-group:first-of-type{padding-top:0;border-top:0}   /* Basics, Hours, Matching and fairness */
 .suggest{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s-1)} .suggest:empty{display:none}
 .suggest button{width:100%;min-height:var(--tap);text-align:left;font:inherit;font-size:var(--fs-sm);padding:var(--s-2) var(--s-3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);cursor:pointer}
 .suggest button:hover{background:var(--sand)}
+.pin-map{display:flex;flex-direction:column;gap:var(--s-2)} .pin-map[hidden]{display:none}   /* drop a pin (static/js/pin_map.js) */
+.pin-map-view{height:220px;position:relative;z-index:0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--sand);font:inherit}
+.pin-map .pin-map-view .leaflet-bar a{width:var(--tap);height:var(--tap);line-height:var(--tap);font-size:var(--fs-lg)}   /* beats Leaflet's 30px */
 
 /* Deal Radar map */
 /* Phones: the map is the first thing inside the one .scroll region, 200px tall, and scrolls away with the list.
@@ -241,6 +267,7 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 #radar-map .leaflet-bar a{width:var(--tap);height:var(--tap);line-height:var(--tap);font-size:var(--fs-lg)}   /* zoom buttons at touch size */
 #radar-map .leaflet-popup-content{font-size:var(--fs-md);margin:var(--s-3) var(--s-4)}
 .radar-split .row{flex-wrap:wrap}
+.points{margin:var(--s-2) 0;padding-left:18px;display:grid;gap:4px} .points.cons{color:var(--warn)}   /* pros and cons on the shop page */
 .radar-actions{flex:1 0 100%;display:flex;gap:var(--s-2)} .radar-actions .btn{flex:1;white-space:nowrap;padding-left:var(--s-2);padding-right:var(--s-2)}   /* View and Propose a deal: one line across the whole tile */
 @media (min-width:768px){
   .radar-split>.scroll{width:calc(50% - var(--s-2))}

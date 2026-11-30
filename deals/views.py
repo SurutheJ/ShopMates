@@ -22,7 +22,7 @@ from shopmates_project.links import absolute_url
 from shopmates_project.timeutil import local_iso
 
 from . import charts, services, throttle
-from .fairness import fairness
+from .fairness import ASSUMED_MARGIN, EXPECTED_SENT_PER_MONTH, fairness
 from .forms import DealTermsForm, MessageForm, RedeemForm
 from .models import Deal, DealMessage, Redemption, Voucher
 from .services import DealError, RedeemError
@@ -408,9 +408,6 @@ def ai_draft(request):
 # Fairness estimate (plain math in fairness.py, no AI)
 # ---------------------------------------------------------------------------
 
-ASSUMED_MARGIN = Decimal('50')
-
-
 @owner_required
 @require_POST
 def fairness_preview(request, partner_id):
@@ -436,6 +433,9 @@ def fairness_preview(request, partner_id):
 
     result = fairness(side(request.shop, mine), side(partner, theirs), months=max(1, round(days / 30)))
     result['margin_assumed'] = request.shop.margin_pct is None or partner.margin_pct is None
+    months = result['months']
+    result['basis'] = (f"Counts {result['a']['redemptions']} customers per shop over {months} month{'' if months == 1 else 's'}: "
+                       f'{EXPECTED_SENT_PER_MONTH} a month, or the cap if that is lower.')
     return JsonResponse(result)
 
 

@@ -17,7 +17,8 @@ from pathlib import Path
 from django.core.management.base import BaseCommand
 
 from accounts.models import Shop
-from ai import matching, playbook
+from ai import playbook
+from ai.radar import radar
 from ai.playbook_data import PASSAGES
 from ai.client import AIError, default_client
 from ai.services import answer_playbook, draft_deal
@@ -82,18 +83,21 @@ class Command(BaseCommand):
 
         # A. Match score ordering
         out('## A. Partner match ranking (expected order)\n')
-        me = shop('Green Cafe', 'cafe', 9)
-        candidates = [
-            ('Bookstore 0.1 mi', shop('Books', 'bookstore', 22), 0.1),
-            ('Yoga 0.4 mi', shop('Yoga', 'fitness', 15), 0.4),
-            ('Other cafe 0.1 mi', shop('Cafe2', 'cafe', 9), 0.1),
-            ('Bookstore 4 mi', shop('FarBooks', 'bookstore', 22), 4.0),
-        ]
-        ranked = sorted(candidates, key=lambda c: -matching.match_score(me, c[1], c[2])['score'])
-        for name, s, d in ranked:
-            out(f"- {name}: {matching.match_score(me, s, d)['score']}")
+        north = 0.0144755      # degrees of latitude in one mile
+
+        def at(name, category, value, miles):
+            s = shop(name, category, value)
+            s.latitude, s.longitude = 40.11 + north * miles, -88.23
+            return s
+
+        me = at('Green Cafe', 'cafe', 9, 0)
+        candidates = [at('Bookstore 0.1 mi', 'bookstore', 22, 0.1), at('Yoga 0.4 mi', 'fitness', 15, 0.4),
+                      at('Other cafe 0.1 mi', 'cafe', 9, 0.1), at('Bookstore 4 mi', 'bookstore', 22, 4.0)]
+        ranked = radar(me, candidates, float('inf'))
+        for r in ranked:
+            out(f"- {r['shop'].name}: {r['score']}")
         expected = ['Bookstore 0.1 mi', 'Yoga 0.4 mi']
-        out(f"\nTop two as expected: {[r[0] for r in ranked[:2]] == expected}\n")
+        out(f"\nTop two as expected: {[r['shop'].name for r in ranked[:2]] == expected}\n")
 
         # B. Retrieval, before and after query expansion
         out('## B. Playbook retrieval (TF-IDF)\n')

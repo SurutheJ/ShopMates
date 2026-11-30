@@ -1,8 +1,16 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{% if creating %}Set up your shop{% else %}My shop{% endif %}{% endblock %}
 
-{# designv2 "me" screen. Pitch and tags, notification switches, data export, delete account, AI usage and Terms are in the design but not built, so they say "coming soon". #}
+{# The map is only shown when the address search cannot give an exact spot (static/js/pin_map.js). #}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+  <script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
+  <script src="{% static 'js/pin_map.js' %}" defer></script>
+{% endblock %}
+
+{# designv2 "me" screen. The design's pitch and tags, notification switches, data export, account deletion, AI usage and Terms are not built, so they are not shown. #}
 {% block screen %}
 {% if creating %}
 <section class="screen active narrow" id="s-setup">
@@ -10,7 +18,7 @@
   <div class="scroll">
     <form method="post" id="shop-form">
       {% csrf_token %}
-      {% include "partials/_form_fields.html" %}
+      {% include "accounts/_shop_fields.html" %}
     </form>
   </div>
   <div class="actionbar"><button class="btn" type="submit" form="shop-form">Create shop</button></div>
@@ -22,41 +30,75 @@
     <span class="badge {% if my_shop.status == 'approved' %}ok{% elif my_shop.status == 'pending' %}warn{% else %}bad{% endif %}">{{ my_shop.get_status_display }}</span>
   </div>
   <div class="seg" role="tablist" data-tabs>
-    <button role="tab" aria-selected="true" data-t="a">Profile</button>
-    <button role="tab" aria-selected="false" data-t="b">Team</button>
-    <button role="tab" aria-selected="false" data-t="c">Account</button>
+    <button role="tab" aria-selected="{% if tab == 'profile' %}true{% else %}false{% endif %}" data-t="a" data-tab="profile">Profile</button>
+    <button role="tab" aria-selected="{% if tab == 'team' %}true{% else %}false{% endif %}" data-t="b" data-tab="team">Team</button>
+    <button role="tab" aria-selected="{% if tab == 'results' %}true{% else %}false{% endif %}" data-t="c" data-tab="results">Deals</button>
+    <button role="tab" aria-selected="{% if tab == 'account' %}true{% else %}false{% endif %}" data-t="d" data-tab="account">Account</button>
   </div>
 
-  <div class="scroll" data-pane="a">
+  <div class="scroll" data-pane="a"{% if tab != 'profile' %} hidden{% endif %}>
+    {% if tips %}
+      <div class="card"><h3>Improve your matches</h3>
+        <ul class="sm points">{% for tip in tips %}<li>{{ tip }}</li>{% endfor %}</ul>
+      </div>
+    {% endif %}
     <div class="card">
       <dl class="kv">
         <dt>Category</dt><dd>{{ my_shop.get_category_display }}</dd>
         <dt>Address</dt><dd>{{ my_shop.address }}, {{ my_shop.city }}</dd>
         <dt>Hours</dt><dd>{{ my_shop.hours_label|default:"Not set" }}</dd>
         <dt>Typical order</dt><dd>${{ my_shop.typical_order_value|floatformat:"-2" }}</dd>
+        <dt>Profit margin</dt><dd>{% if my_shop.margin_pct is None %}Not set (50% assumed){% else %}{{ my_shop.margin_pct|floatformat:"-2" }}%{% endif %}</dd>
         <dt>Location</dt><dd>{% if my_shop.latitude is not None %}Set{% else %}Not set{% endif %}</dd>
       </dl>
-      <p class="sm" style="margin-top:12px"><b>Pitch and tags.</b> Not added yet.</p>
-      <button class="btn ghost sm" type="button" data-soon="Pitch and tags" style="margin-top:8px">Add pitch and tags</button>
+      <h4 style="margin-top:12px">About your shop and customers</h4>
+      <p class="sm">{{ my_shop.description|default:"Not added yet." }}</p>
     </div>
     <button class="btn ghost block" type="button" data-sheet="sheet-edit">Edit profile</button>
-    <button class="row" type="button" data-soon="AI usage"><div class="grow"><h3>AI usage</h3><p class="muted sm">Latency, quality, cost</p></div><span class="badge">Soon</span></button>
+    <a class="row" href="{{ my_shop.get_absolute_url }}"><div class="grow"><h3>See your shop page</h3><p class="muted sm">How neighbors see you</p></div></a>
   </div>
 
-  <div class="scroll" data-pane="b" hidden>
-    {% for m in my_shop.memberships.all %}
-      <div class="row"><div class="avatar" aria-hidden="true">{{ m.user.username|slice:":2"|upper }}</div><div class="grow"><h3>{{ m.user.username }}</h3><p class="muted sm">{{ m.get_role_display }}</p></div></div>
+  <div class="scroll" data-pane="b"{% if tab != 'team' %} hidden{% endif %}>
+    <p class="muted sm">Staff can confirm redemptions at the counter. They can not see deals or exports.</p>
+    {% for m in memberships %}
+      <div class="row">
+        <div class="avatar" aria-hidden="true">{{ m.user.username|slice:":2"|upper }}</div>
+        <div class="grow"><h3>{{ m.user.username }}</h3><p class="muted sm">{{ m.get_role_display }}</p></div>
+        {% if m.role == 'staff' and my_shop.is_approved %}
+          <form method="post" action="{% url 'accounts:shop_staff_remove' m.pk %}">{% csrf_token %}<button class="btn danger sm" type="submit">Remove</button></form>
+        {% endif %}
+      </div>
     {% endfor %}
-    <a class="btn block" href="{% url 'accounts:shop_staff' %}">Manage staff</a>
+    {% if my_shop.is_approved %}
+      <form method="post" id="staff-form" action="{% url 'accounts:shop_staff' %}">
+        {% csrf_token %}
+        {% with form=staff_form %}{% include "partials/_form_fields.html" %}{% endwith %}
+        <button class="btn block" type="submit">Add staff</button>
+      </form>
+    {% else %}
+      <p class="muted sm">You can add staff once your shop is approved.</p>
+    {% endif %}
   </div>
 
-  <div class="scroll" data-pane="c" hidden>
-    <button class="row" type="button" data-soon="Email notifications"><div class="grow">Email me about proposals</div><span class="badge">Soon</span></button>
-    <button class="row" type="button" data-soon="Email notifications"><div class="grow">Remind me before deals end</div><span class="badge">Soon</span></button>
-    <a class="row" href="{% url 'deals:stats' %}"><div class="grow">Stats</div></a>
-    <button class="row" type="button" data-soon="Terms and Privacy"><div class="grow">Terms and Privacy</div></button>
-    <button class="row" type="button" data-soon="Download my data"><div class="grow">Download my data</div></button>
-    <button class="btn danger block" type="button" data-soon="Delete account">Delete account</button>
+  <div class="scroll" data-pane="c"{% if tab != 'results' %} hidden{% endif %}>
+    <div class="stats">
+      <div class="stat"><b>{{ results.running }}</b><span>running deals</span></div>
+      <div class="stat"><b>{{ results.sent }}</b><span>customers sent</span></div>
+      <div class="stat warn"><b>{{ results.received }}</b><span>customers received</span></div>
+    </div>
+    {% if results.waiting or results.finished %}<p class="muted sm">{% if results.waiting %}{{ results.waiting }} waiting for an answer.{% endif %} {% if results.finished %}{{ results.finished }} finished.{% endif %}</p>{% endif %}
+    {% for r in results.rows %}
+      <a class="row" href="{{ r.deal.get_absolute_url }}"><div class="grow"><h3>{{ r.partner.name }}</h3><p class="muted sm">Sent {{ r.sent }} &middot; received {{ r.received }}</p></div><span class="badge {{ r.deal.status_tone }}">{{ r.deal.get_status_display }}</span></a>
+    {% empty %}
+      <p class="muted sm">No deals running yet. <a href="{% url 'accounts:discover' %}">Find a neighbor in Discover</a>.</p>
+    {% endfor %}
+  </div>
+
+  <div class="scroll" data-pane="d"{% if tab != 'account' %} hidden{% endif %}>
+    {% include "accounts/_dealings.html" %}
+    <h3>All of ShopMates</h3>
+    <p class="muted sm">Anonymous totals, no shop names</p>
+    {% include "deals/_public_stats.html" %}
     <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="btn ghost block" type="submit">Log out</button></form>
   </div>
 
@@ -64,9 +106,9 @@
     <div class="sheet">
       <div class="screen-head"><h2>Edit profile</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="scroll">
-        <form method="post" id="shop-form">
+        <form method="post" id="shop-form" action="{% url 'accounts:shop_edit' %}">
           {% csrf_token %}
-          {% include "partials/_form_fields.html" %}
+          {% include "accounts/_shop_fields.html" %}
         </form>
       </div>
       <div class="actionbar"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit" form="shop-form">Save changes</button></div>

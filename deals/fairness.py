@@ -9,12 +9,20 @@ from decimal import ROUND_CEILING, Decimal
 CENT = Decimal('0.01')
 BALANCED = Decimal('0.25')
 LOPSIDED = Decimal('0.50')
+EXPECTED_SENT_PER_MONTH = 20     # customers one shop is assumed to send the other
+ASSUMED_MARGIN = Decimal('50')   # percent, for a shop that has not set its profit margin
 
 
 def _per_redemption(shop, discount_percent):
     """(discount, profit) in dollars for one redemption at `shop`, unrounded."""
     discount = Decimal(discount_percent) / 100 * shop['ticket']
     return discount, shop['margin_pct'] / 100 * shop['ticket'] - discount
+
+
+def per_redemption(shop, discount_percent):
+    """(discount given, estimated profit) in dollars when a Shop serves one customer at this discount."""
+    margin = ASSUMED_MARGIN if shop.margin_pct is None else shop.margin_pct
+    return _per_redemption({'ticket': shop.typical_order_value, 'margin_pct': margin}, discount_percent)
 
 
 def _imbalance(pa, pb):
@@ -49,7 +57,7 @@ def _suggest(high, low_profit, redemptions):
     return None
 
 
-def fairness(a, b, months, expected_sent_per_month=20):
+def fairness(a, b, months, expected_sent_per_month=EXPECTED_SENT_PER_MONTH):
     """
     a and b are dicts: name, ticket, margin_pct, discount_percent, cap (percent offers only).
     Returns the per-shop numbers, the imbalance and its label, blockers, a balancing suggestion and a sentence.

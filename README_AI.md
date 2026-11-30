@@ -1,11 +1,11 @@
 # ShopMates AI
 
-AI is used in six places. Where a plain rule does the job, we use a rule and no model.
+The features below are the smart parts of the app. Where a plain rule does the job, we use a rule and no model.
 
 | Feature | Where | Technique | Model call |
 |---|---|---|---|
-| Partner match score | Discover, shop page | Weighted score with reasons | No |
-| Deal Radar | Radar page | Weighted score (fit, walk time, hours overlap) plus TF-IDF similarity of shop descriptions | No |
+| Pros and cons | Shop page | Fixed rules on the same facts as the score, plus the spend difference | No |
+| Match score | Discover, Radar, shop page | Weighted score (fit, walk time, hours overlap). Shop descriptions are compared by meaning with stored embeddings, or by TF-IDF words when a shop has none | Embeddings, optional |
 | Fairness calculator | Propose a deal, step 4 | Decimal arithmetic on ticket size, margin, discount and cap | No |
 | Playbook retrieval | Playbook, draft prompt | TF-IDF and cosine similarity over 14 written passages | No |
 | Draft with AI | Propose a deal | Retrieve passages, model returns JSON, Python validates | Yes, optional |
@@ -18,7 +18,8 @@ With no `AI_API_KEY`, every feature still works through a built-in fallback and 
 
 - **Gemini (`gemini-3.1-flash-lite`) through `ai/client.py`**, using Google's OpenAI-style chat endpoint. The app is meant for a free host (512 MB disk, small CPU quota) that cannot run a local model, and the jobs are small: a short JSON object or two or three sentences. Changing provider means editing that one file.
 - **TF-IDF for retrieval** instead of embeddings. The playbook is 14 short passages, TF-IDF takes about 0.01 ms a query, needs no download and is easy to explain. It misses when a question uses words the playbook does not (see EVALUATION.md).
-- **Hand-set scores** for match and radar. We have no history of past deals to learn from, so the weights and the category table are stated assumptions, kept in one place each (`ai/matching.py`, `ai/radar.py`).
+- **`gemini-embedding-001` for the match score's audience part.** Each shop's category and description is sent once when it changes (on save, or `python manage.py embed_shops`), and 768 numbers are stored on the shop, so viewing a score makes no model call and nothing large is installed.
+- **A hand-set match score.** We have no history of past deals to learn from, so the weights and the category table are stated assumptions, kept in one place (`ai/radar.py`).
 
 ## Workflow
 

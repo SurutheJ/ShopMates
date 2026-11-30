@@ -26,7 +26,7 @@ Data is the `seed_showcase` neighborhood.
 | 3 | "Explain this deal" on the cafe/books deal (14 vs 4 customers), no key | Names who sent more, cost for each side, flags lopsided, suggests a renewal | Names both counts, estimated discount cost $3.60 vs $33.60, suggests a higher cap and a perk from the bookstore | 7 | 5.5 ms |
 | 4 | Playbook: "What deal should a bakery offer a flower shop?" | Bakery and flowers passage first | `bakery-flowers`, relevance 0.51 | 9 | 4.5 ms (page) |
 | 5 | Playbook: "how many redemptions should I allow" | Caps and dates passage first | Before improvement 1: `measuring-fairness` first. After: `caps-and-dates` first | 4 before, 9 after | 0.02 ms |
-| 6 | Discover from the cafe: bookstore 0.1 mi, yoga 0.4 mi, other cafe 0.1 mi, bookstore 4 mi | That order | Scores 86, 78, 62, 53 | 8 | 43 ms (page) |
+| 6 | Discover from the cafe: bookstore 0.1 mi, yoga 0.4 mi, other cafe 0.1 mi, bookstore 4 mi | That order | Before 2026-11-29 (separate Discover formula): 86, 78, 62, 53, in order. Now (one score): 66, 40, 39, 43, so the 4 mi bookstore ranks above the yoga studio and the other cafe | to be re-scored | 43 ms (page, before the change) |
 | 7 | Fairness: cafe ($6, 65% margin) and bookstore ($24, 35%), both 10%, cap 50, 2 months | $132.00 and $240.00 by hand, lopsided | Same figures, 45% apart, suggests 17% for the bookstore | 9 | under 1 ms |
 | 8 | Live "Draft with AI", 15 calls in a row | Valid draft each time | 8 valid (0.9 to 5.3 s, median 1.1 s), 7 HTTP 429 quota errors that fell back to the built-in draft | 6 | 1.1 s median |
 

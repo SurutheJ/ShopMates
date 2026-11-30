@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Shop, ShopMembership, User
+from .models import AIRequestLog, Shop, ShopMembership, User
 
 admin.site.register(User, UserAdmin)
 
@@ -26,3 +26,16 @@ class ShopAdmin(admin.ModelAdmin):
     @admin.action(description='Suspend selected shops')
     def suspend(self, request, queryset):
         queryset.update(status=Shop.Status.SUSPENDED)
+
+
+@admin.register(AIRequestLog)
+class AIRequestLogAdmin(admin.ModelAdmin):
+    """Read only: the app writes these rows, and the daily limits are counted from them."""
+    list_display = ('created_at', 'user', 'feature', 'source', 'status', 'latency_ms')
+    list_filter = ('feature', 'status')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
