@@ -192,7 +192,7 @@ PASSAGES = [
         'text': (
             'Champaign streets with the most mapped shops, eating places and gyms: South Neil Street (about 110), North Neil Street (100), North Prospect Avenue (80), East Green Street (70) and West Springfield Avenue (45). The map is made by volunteers, so counts are a guide, not a full list.'
         ),
-        'source': 'Champaign: counted from OpenStreetMap data (c) OpenStreetMap contributors, 30 Nov 2026',
+        'source': 'Street figures counted from OpenStreetMap data (c) OpenStreetMap contributors, 30 Nov 2026',
     },
     {
         'id': 'area-urbana',
