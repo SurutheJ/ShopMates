@@ -77,7 +77,6 @@ a{color:var(--teal-ink);font-weight:600}
 .stat span{display:block;font-size:var(--fs-sm);font-weight:600;overflow-wrap:anywhere}
 .stats .stat:nth-child(1){background:var(--coral);color:var(--ink)} .stats .stat:nth-child(2){background:var(--ink);color:#fff} .stats .stat:nth-child(3){background:var(--sand);color:var(--ink)}
 .stats .stat.warn{background:var(--sun);color:var(--ink)}
-.stepper{display:flex;gap:var(--s-2);align-items:center;font-size:var(--fs-sm);font-weight:700;color:var(--muted)} .stepper .step{display:flex;align-items:center;gap:6px} .stepper .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--sand);font-size:12px} .stepper .on{color:var(--ink)} .stepper .on .n{background:var(--coral);color:var(--ink)} .stepper .done .n{background:var(--teal);color:#fff} .stepper hr{flex:1;border:0;border-top:2px solid var(--line);margin:0}
 .sheet-backdrop{position:absolute;inset:0;background:rgba(26,20,16,.5);display:none;align-items:flex-end;z-index:20} .sheet-backdrop.open{display:flex}
 .sheet{background:var(--surface);width:100%;max-height:88%;border-radius:var(--r-xl) var(--r-xl) 0 0;padding:var(--s-3) var(--s-5) var(--s-5);display:flex;flex-direction:column;gap:var(--s-3);box-shadow:var(--shadow-lg)} .sheet::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--line);align-self:center;flex:none} .sheet .scroll{padding-right:4px}
 .chat{display:flex;flex-direction:column;gap:var(--s-2)} .bubble{max-width:82%;padding:12px 16px;border-radius:22px 22px 22px 6px;background:var(--sand);font-size:var(--fs-sm)} .bubble.me{align-self:flex-end;background:var(--coral);color:var(--ink);border-radius:22px 22px 6px 22px}
@@ -156,7 +155,7 @@ textarea.input{min-height:100px;padding:var(--s-3) var(--s-4);resize:none}
 .split>.list-pane{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s-3)}
 .icon-btn{position:relative} .icon-btn .dot{position:absolute;top:-2px;right:-2px;background:var(--coral);color:var(--ink);border-radius:var(--r-pill);font-size:10px;font-weight:800;min-width:18px;height:18px;display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
 .radio{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-size:var(--fs-sm)} .radio input{width:22px;height:22px;margin:0}
-@media (max-height:520px) and (orientation:landscape){ .screen{padding:var(--s-2) var(--s-4);gap:var(--s-2)} .screen h1{font-size:var(--fs-lg)} .screen-head p.muted{display:none} .stepper .step>span:not(.n){display:none} }
+@media (max-height:520px) and (orientation:landscape){ .screen{padding:var(--s-2) var(--s-4);gap:var(--s-2)} .screen h1{font-size:var(--fs-lg)} .screen-head p.muted{display:none} }
 
 .icon-btn{width:var(--tap);height:var(--tap);display:grid;place-items:center;border:0;background:none;border-radius:50%;color:var(--ink);cursor:pointer}
 @media (max-height:520px) and (orientation:landscape){ .screen>div>h1+p.muted{display:none} }
@@ -219,8 +218,8 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 .qr-actions .btn{white-space:nowrap;min-width:0;padding-left:var(--s-2);padding-right:var(--s-2)}
 
 /* Deal form (new, edit, counter): the form wraps the scroll panes, so it fills the screen and passes the height down. */
-[tabindex="-1"]:focus{outline:none}                         /* wizard moves focus to the step heading for screen readers; no ring on a heading */
 #deal-form{display:flex;flex-direction:column;flex:1;min-height:0;gap:var(--s-3)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s-3);align-items:start}   /* two fields side by side when there is room */
 
 /* Opening hours on the shop form: the days, then one pair of times */
 .hours{display:flex;flex-direction:column;gap:var(--s-2)}

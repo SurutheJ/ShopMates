@@ -71,32 +71,17 @@
     all('[data-tabs] [data-tab]').forEach(function (b) { if (b.dataset.tab === wantTab) { b.click(); } });
   }
 
-  // Proposal wizard (new and edit): the steps are panes inside one form. Back and Next move between them, Next checks the
-  // fields on the current step first, and the last step swaps Next for the real Send button. Without JavaScript every
-  // pane is shown (see the <noscript> rule in deal_form.html) and the form still posts once.
-  var wiz = document.querySelector('[data-wizard]');
-  if (wiz) {
-    var panes = all('[data-step]', wiz), total = panes.length, current = 1;
-    var prevBtn = wiz.querySelector('[data-prev]'), nextBtn = wiz.querySelector('[data-next]'), sendBtn = wiz.querySelector('[data-send]');
-    var shortDate = function (iso) {
-      var d = new Date(iso + 'T00:00:00');
-      return isNaN(d) ? iso : d.toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
-    };
-    var fillReview = function () {
-      all('[data-review]', wiz).forEach(function (el) {
-        var f = document.getElementById(el.dataset.review);
-        el.textContent = f ? f.value + (el.dataset.suffix || '') : '';
-      });
-      var d = wiz.querySelector('[data-review-dates]');
-      if (d) { d.textContent = shortDate(document.getElementById('id_start_date').value) + ' \u2013 ' + shortDate(document.getElementById('id_end_date').value); }
-    };
-    // Fairness card on the review step: the server does the math (deals/fairness.py). A failure never blocks Send.
-    var fair = wiz.querySelector('[data-fairness]');
+  // Proposal form (new and edit): the "Is it balanced?" card follows the terms. The server does the math
+  // (deals/fairness.py). A failure never blocks Send.
+  var fair = document.querySelector('[data-fairness]');
+  if (fair) {
+    var fairTurn = 0;
     var fairPart = function (name) { return fair.querySelector('[data-fair-' + name + ']'); };
     var fillFairness = function () {
-      if (!fair) { return; }
+      var turn = ++fairTurn;      // only the newest answer is shown
       var val = function (id) { return document.getElementById(id).value; };
       var failed = function () {
+        if (turn !== fairTurn) { return; }
         fairPart('label').hidden = fairPart('blockers').hidden = true;
         fairPart('profits').textContent = '';
         fairPart('text').textContent = 'Could not estimate fairness';
@@ -107,6 +92,7 @@
       fetch(fair.dataset.fairness, {method: 'POST', headers: {'X-CSRFToken': csrf}, body: body})
         .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
         .then(function (d) {
+          if (turn !== fairTurn) { return; }
           var label = fairPart('label'), profits = fairPart('profits'), blockers = fairPart('blockers');
           label.textContent = d.label;
           label.className = 'badge ' + (d.label === 'balanced' ? 'ok' : d.label === 'lopsided' ? 'warn' : 'bad');
@@ -128,30 +114,7 @@
       var f = document.getElementById(id);
       if (f) { f.addEventListener('change', fillFairness); }
     });
-    var setStep = function (n) {
-      current = Math.max(1, Math.min(total, n));
-      panes.forEach(function (p) { p.hidden = Number(p.dataset.step) !== current; });
-      all('.stepper .step', wiz).forEach(function (st, i) {
-        var k = i + 1, num = st.querySelector('.n');
-        st.classList.toggle('done', k < current);
-        st.classList.toggle('on', k === current);
-        if (num) { num.innerHTML = k < current ? '<svg class="i sm" aria-hidden="true"><use href="#i-check"/></svg>' : String(k); }
-      });
-      prevBtn.hidden = current === 1;
-      nextBtn.hidden = current === total;
-      sendBtn.hidden = current !== total;
-      if (current === total) { fillReview(); fillFairness(); }
-      var pane = panes[current - 1], heading = pane.querySelector('h1');
-      pane.scrollTop = 0;
-      if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
-    };
-    prevBtn.addEventListener('click', function () { setStep(current - 1); });
-    nextBtn.addEventListener('click', function () {
-      var bad = all('input, textarea, select', panes[current - 1]).filter(function (el) { return !el.checkValidity(); })[0];
-      if (bad) { bad.reportValidity(); return; }
-      setStep(current + 1);
-    });
-    setStep(Number(wiz.dataset.start) || 1);
+    fillFairness();
   }
 
   // Counter-offer: each row of the diff shows their value, struck through, and yours once you change the field.
@@ -323,6 +286,8 @@
             if (el) { el.value = terms[key]; }
           });
           document.getElementById('id_message').value = res.data.message;
+          // Filling a field from here fires no event, so ask the fairness card to look again.
+          document.getElementById('id_discount_percent').dispatchEvent(new Event('change'));
           var src = (res.data.sources && res.data.sources.length) ? ' Grounded in playbook: ' + res.data.sources.join(', ') + '.' : '';
           setStatus(draftStatus, res.data.source === 'ai'
             ? 'Draft filled in.' + src + ' Review and edit before sending.'

@@ -37,6 +37,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I13 | The landing page keeps its own wording and has no public-numbers row. Login keeps "Remember Me". Sign-up shows Terms and Privacy as "coming soon" | To confirm. The Terms and Privacy pages are open question 4 |
 | I14 | The offline state is a banner only, with no service worker | Pages do not work offline |
 | I15 | The password reset text gives no link lifetime | The design says one hour; allauth's default is longer |
+| I16 | A new or draft proposal is one screen, and an opened Discover tile links straight to it (changed 2026-11-29) | The design draws four steps, which was too much paging before sending |
 
 ## Open
 

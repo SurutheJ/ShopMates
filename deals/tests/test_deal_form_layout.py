@@ -3,7 +3,9 @@ import re
 
 from django.urls import reverse
 
-from .helpers import DealTestCase
+from accounts.models import ShopMembership
+
+from .helpers import DealTestCase, make_user
 
 
 class PinnedActionBarTests(DealTestCase):
@@ -12,14 +14,15 @@ class PinnedActionBarTests(DealTestCase):
         self.assertIsNotNone(match, 'no action bar')
         return match.group(1)
 
-    def test_send_is_pinned_in_the_bar_and_save_as_draft_is_in_the_review_step(self):
+    def test_save_draft_and_send_are_both_pinned_in_the_bar(self):
         self.client.force_login(self.cafe_owner)
         html = self.client.get(reverse('deals:new', args=[self.books.pk])).content.decode()
         bar = self.bar(html)
         self.assertIn('form="deal-form" name="action" value="send"', bar)
         self.assertGreater(html.index('class="actionbar"'), html.index('</form>'))   # the bar is outside the form and its scroll panes
-        form = html[html.index('<form'):html.index('</form>')]
-        self.assertIn('name="action" value="save"', form)
+        self.assertIn('form="deal-form" name="action" value="save"', bar)
+        # Save comes first, so pressing Enter in a field saves a draft and never sends.
+        self.assertLess(bar.index('value="save"'), bar.index('value="send"'))
 
     def test_counter_button_is_in_the_action_bar(self):
         deal = self.proposed_deal()
@@ -85,8 +88,8 @@ class FieldLayoutTests(DealTestCase):
                 self.assertRegex(html, r'<(input|textarea)[^>]*name="%s"[^>]*class="input"' % name)
 
 
-class WizardTests(DealTestCase):
-    """New and edit proposals are the design's four steps; the counter-offer is one screen with a diff."""
+class OneScreenProposalTests(DealTestCase):
+    """New and edit proposals are one screen: no steps to page through before sending."""
 
     def new_html(self, **post):
         self.client.force_login(self.cafe_owner)
@@ -94,28 +97,30 @@ class WizardTests(DealTestCase):
         response = self.client.post(url, post) if post else self.client.get(url)
         return response.content.decode()
 
-    def test_four_steps_with_a_stepper_and_only_the_first_visible(self):
-        html = self.new_html()
-        self.assertIn('data-wizard', html)
-        panes = re.findall(r'<div class="scroll" data-step="(\d)"([^>]*)>', html)
-        self.assertEqual([n for n, _ in panes], ['1', '2', '3', '4'])
-        self.assertEqual([' hidden' in rest for _, rest in panes], [False, True, True, True])
-        for label in ('Partner', 'Offer', 'Terms', 'Send'):
-            self.assertIn('<span>%s</span>' % label, html)
+    def assert_one_screen(self, html):
+        for gone in ('data-wizard', 'data-step', 'class="stepper"', 'data-next', 'data-prev', 'Who is it with'):
+            self.assertNotIn(gone, html)
+        self.assertEqual(len(re.findall(r'<div class="scroll"', html)), 1)
+        form = html[html.index('<form method="post" id="deal-form">'):]
+        form = form[:form.index('</form>')]
+        for part in ('id="ai-draft"', 'name="offer_text"', 'name="discount_percent"', 'name="redemption_cap"',
+                     'name="start_date"', 'name="end_date"', 'name="terms"', 'data-fairness=', 'name="message"'):
+            self.assertIn(part, form)
 
-    def test_bar_has_back_next_and_send(self):
-        bar = re.search(r'<div class="actionbar">(.*?)</div>', self.new_html(), re.S).group(1)
-        self.assertIn('data-prev', bar)
-        self.assertIn('data-next', bar)
-        self.assertIn('value="send"', bar)
-
-    def test_first_step_shows_the_partner_and_both_typical_spends(self):
+    def test_everything_needed_to_send_is_on_one_screen(self):
         html = self.new_html()
-        step1 = html[html.index('data-step="1"'):html.index('data-step="2"')]
-        self.assertIn('Pageturner', step1)
-        self.assertIn('Your typical spend', step1)
-        self.assertIn('$10.00', step1)
-        self.assertIn('$20.00', step1)
+        self.assert_one_screen(html)
+        self.assertIn('<h1>Propose to Pageturner</h1>', html)
+
+    def test_editing_a_draft_is_the_same_one_screen(self):
+        self.new_html(**dict(self.terms(), action='save'))
+        from deals.models import Deal
+        html = self.client.get(reverse('deals:edit', args=[Deal.objects.get().pk])).content.decode()
+        self.assert_one_screen(html)
+
+    def terms(self, **change):
+        from .helpers import make_terms
+        return {**make_terms(), **change}
 
     def test_a_big_spend_gap_gets_a_warning_and_equal_spends_do_not(self):
         self.assertIn('class="callout warn"', self.new_html())
@@ -123,18 +128,11 @@ class WizardTests(DealTestCase):
         self.books.save()
         self.assertNotIn('class="callout warn"', self.new_html())
 
-    def test_an_invalid_form_reopens_on_the_step_with_the_error(self):
-        from .helpers import make_terms
-        good = make_terms()
-        self.assertIn('data-start="3"', self.new_html(**dict(good, redemption_cap=0, action='send')))
-        self.assertIn('data-start="2"', self.new_html(**dict(good, offer_text='', action='send')))
-        self.assertIn('data-start="1"', self.new_html())
-
-    def test_the_review_step_has_the_note_and_save_as_draft(self):
-        html = self.new_html()
-        step4 = html[html.index('data-step="4"'):]
-        self.assertIn('name="message"', step4)
-        self.assertIn('value="save"', step4)
+    def test_an_invalid_form_shows_the_error_and_keeps_what_was_typed(self):
+        html = self.new_html(**self.terms(redemption_cap=0, offer_text='Ten off tea', action='send'))
+        self.assert_one_screen(html)
+        self.assertIn('class="err"', html)
+        self.assertIn('Ten off tea', html)
 
     def test_counter_is_one_screen_with_a_diff_against_their_offer(self):
         deal = self.proposed_deal(discount_percent=15, redemption_cap=40)
@@ -145,3 +143,29 @@ class WizardTests(DealTestCase):
         self.assertRegex(html, r'data-diff="id_discount_percent" data-orig="15"')
         self.assertRegex(html, r'data-diff="id_redemption_cap" data-orig="40"')
         self.assertIn('Counter Green Cafe', html)
+
+
+class ProposeFromDiscoverTests(DealTestCase):
+    """An opened Discover tile goes straight to the proposal, without the shop page in between."""
+
+    def html(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse('accounts:discover')).content.decode()
+
+    def link(self):
+        return f'href="{reverse("deals:new", args=[self.books.pk])}"'
+
+    def test_an_owner_can_propose_from_the_tile(self):
+        html = self.html(self.cafe_owner)
+        self.assertIn(self.link(), html)
+        self.assertIn('View shop', html)
+
+    def test_a_shop_waiting_for_approval_gets_no_propose_link(self):
+        self.cafe.status = self.cafe.Status.PENDING
+        self.cafe.save()
+        self.assertNotIn(self.link(), self.html(self.cafe_owner))
+
+    def test_staff_get_no_propose_link(self):
+        staff = make_user('tile_staff')
+        ShopMembership.objects.create(user=staff, shop=self.books, role=ShopMembership.Role.STAFF)
+        self.assertNotIn(reverse('deals:new', args=[self.cafe.pk]), self.html(staff))

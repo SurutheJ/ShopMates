@@ -130,7 +130,7 @@ def _renewable_deal(request, recipient):
 
 
 def _spend_note(mine, theirs):
-    """One sentence for the wizard when the two shops' typical spends differ by 40% or more (the app's lopsided threshold), else ''."""
+    """One sentence for the proposal form when the two shops' typical spends differ by 40% or more (the app's lopsided threshold), else ''."""
     a, b = mine.typical_order_value, theirs.typical_order_value
     if abs(a - b) / max(a, b) < 0.4:
         return ''
@@ -414,7 +414,7 @@ ASSUMED_MARGIN = Decimal('50')
 @owner_required
 @require_POST
 def fairness_preview(request, partner_id):
-    """What each shop is estimated to earn from the terms in the wizard: this shop (a) against the partner (b)."""
+    """What each shop is estimated to earn from the terms on the proposal form: this shop (a) against the partner (b)."""
     partner = get_object_or_404(Shop, pk=partner_id, status=Shop.Status.APPROVED)
     if partner.pk == request.shop.pk:
         raise Http404('Pick a different shop')

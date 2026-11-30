@@ -35,6 +35,7 @@
         <div class="more">
           <ul class="sm">{% for positive, text in r.match.reasons %}<li{% if not positive %} style="color:var(--warn)"{% endif %}>{{ text }}</li>{% endfor %}</ul>
           <a class="btn ghost sm" href="{{ r.shop.get_absolute_url }}">View shop</a>
+          {% if can_propose and my_membership.role == 'owner' %}<a class="btn sm" href="{% url 'deals:new' r.shop.pk %}">Propose a deal</a>{% endif %}
         </div>
       </details>
     {% empty %}
