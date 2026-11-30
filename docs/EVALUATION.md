@@ -67,6 +67,8 @@ Did it work? Only partly. We built the list from the four development failures, 
 
 **3. Number check on draft text.** Before: the live model once wrote different percentages in its message than in its fields. Change: the offer text and message may only contain numbers that are the checked discount, cap, duration or a shop's typical spend. After: 8 of 8 live drafts passed. That is too few to measure a rejection rate; the blocked case is covered by tests.
 
+**4. Local guide (2026-11-30).** Added six Champaign and Urbana passages, each naming its source. First run: a winter calendar passage took over the development question about the best time to run a promotion near campus (Hit@1 13/14), because it used the words "near campus". After rewording that phrase: development 14/14 and 14/14, held-out 4/6 and 5/6, the same as before the change. The local questions in `ai/test_local_guide.py` were written for these passages, so they show the passages can be found, not how well retrieval does on new questions. The calendar passages need new dates after May 2027.
+
 ## Load and queries
 
 Page query counts, index checks and a 20-user load test are in [load/query_audit.md](load/query_audit.md). Inbox queries dropped from 10 to 7 after fixing a per-deal query. Median page times on the dev server were roughly 75 to 200 ms.

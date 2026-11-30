@@ -1,9 +1,10 @@
 """
 The Shopmates playbook: a short, hand-written guide to cross-promotion deal types.
 
-This is our own domain knowledge (written by the team, not scraped), kept small
-on purpose so retrieval stays fast on free hosting and every answer can cite
-exactly which passage it came from. See ai/playbook.py for retrieval.
+The deal advice is our own domain knowledge, written by the team. The local
+Champaign and Urbana passages state facts from a public source, named in `source`.
+Kept small on purpose so retrieval stays fast on free hosting and every answer
+can cite exactly which passage it came from. See ai/playbook.py for retrieval.
 
 `tags` are shop categories the passage is most relevant to.
 """
@@ -164,5 +165,60 @@ PASSAGES = [
             'do pair similar shops, differentiate the offer, for example pastries from one and '
             'coffee from the other.'
         ),
+    },
+    # Champaign and Urbana. Facts come from the named source; a sentence starting "Suggestion" is our own advice.
+    {
+        'id': 'area-campustown',
+        'title': 'Campustown',
+        'tags': ['campus', 'campustown', 'town', 'students', 'university'],
+        'text': (
+            'Campustown is the district centred along Green Street beside the University of Illinois, with high-rise apartments and a mix of places to eat and shop. Suggestion: plan around the student calendar, and keep an offer quick to use between classes.'
+        ),
+        'source': 'Champaign Center Partnership (champaigncenter.com/district/campustown), read 30 Nov 2026',
+    },
+    {
+        'id': 'area-champaign-downtown',
+        'title': 'Downtown and Midtown Champaign',
+        'tags': ['downtown', 'midtown', 'champaign'],
+        'text': (
+            'Downtown Champaign has places to eat and drink, boutiques and parks. Midtown sits between Downtown and Campustown, especially along First Street. Suggestion: look for a partner within a short walk, so a customer can use the offer on the same visit.'
+        ),
+        'source': 'Champaign Center Partnership (champaigncenter.com), read 30 Nov 2026',
+    },
+    {
+        'id': 'area-champaign-streets',
+        'title': 'Where businesses cluster in Champaign',
+        'tags': ['champaign', 'streets', 'businesses', 'cluster'],
+        'text': (
+            'Champaign streets with the most mapped shops, eating places and gyms: South Neil Street (about 110), North Neil Street (100), North Prospect Avenue (80), East Green Street (70) and West Springfield Avenue (45). The map is made by volunteers, so counts are a guide, not a full list.'
+        ),
+        'source': 'Champaign: counted from OpenStreetMap data (c) OpenStreetMap contributors, 30 Nov 2026',
+    },
+    {
+        'id': 'area-urbana',
+        'title': 'Urbana',
+        'tags': ['urbana', 'streets', 'businesses', 'cluster', 'market'],
+        'text': (
+            'Urbana streets with the most mapped shops, eating places and gyms: North Cunningham Avenue (about 50), East University Avenue, South Broadway Avenue, West University Avenue and West Main Street (about 20 each). Market at the Square runs Saturdays 7 a.m. to noon, from the first Saturday of May to the last Saturday of October, at Illinois and Vine Streets.'
+        ),
+        'source': 'City of Urbana (urbanail.gov/node/1576), read 30 Nov 2026; street figures counted from OpenStreetMap data (c) OpenStreetMap contributors, 30 Nov 2026',
+    },
+    {
+        'id': 'calendar-winter-2026',
+        'title': 'Student calendar: December 2026 and January 2027',
+        'tags': ['calendar', 'december', 'january', 'exams', 'winter'],
+        'text': (
+            'University of Illinois fall final exams run December 11 to 17, 2026. The winter session from December 18 to January 15 follows, and spring instruction begins January 19, 2027. Suggestion: expect fewer students in town between those dates, and do not count on them for a new offer.'
+        ),
+        'source': 'University of Illinois Academic Senate, 2026-2027 academic calendar (senate.illinois.edu), read 30 Nov 2026',
+    },
+    {
+        'id': 'calendar-spring-2027',
+        'title': 'Student calendar: spring 2027',
+        'tags': ['calendar', 'spring', 'break', 'commencement'],
+        'text': (
+            'Spring break starts March 13, 2027 at 1 p.m. and instruction resumes March 22. Instruction ends May 5, final exams run May 7 to 13, commencement is May 15 and the first summer session starts May 17. Suggestion: end student-focused offers before spring break or restart them after it.'
+        ),
+        'source': 'University of Illinois Academic Senate, 2026-2027 academic calendar (senate.illinois.edu), read 30 Nov 2026',
     },
 ]

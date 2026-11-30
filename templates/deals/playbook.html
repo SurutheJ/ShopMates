@@ -26,7 +26,7 @@
       {% if result.passages %}
         <p class="muted sm">Sources</p>
         {% for p in result.passages %}
-          <div class="card"><h3>{{ p.title }}</h3><p class="sm muted">{{ p.text }}</p><p class="xs muted">relevance {{ p.score }}</p></div>
+          <div class="card"><h3>{{ p.title }}</h3><p class="sm muted">{{ p.text }}</p>{% if p.source %}<p class="xs muted">Source: {{ p.source }}</p>{% endif %}<p class="xs muted">relevance {{ p.score }}</p></div>
         {% endfor %}
       {% endif %}
       {% if result.answer %}
