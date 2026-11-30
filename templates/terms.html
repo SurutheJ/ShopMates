@@ -26,5 +26,12 @@
     <h2>Your choices</h2>
     <p>Downloading or deleting your account yourself is not built yet. Contact the ShopMates team if you want your account removed.</p>
   </div>
+  <div class="actionbar">
+    {% if my_shop and my_membership.role == 'owner' %}
+      <a class="btn ghost block" href="{% url 'accounts:shop_edit' %}?tab=account">Back to My shop</a>
+    {% else %}
+      <a class="btn ghost block" href="{% url 'home' %}">Back</a>
+    {% endif %}
+  </div>
 </section>
 {% endblock %}

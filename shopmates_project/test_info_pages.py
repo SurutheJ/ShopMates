@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from accounts.test_public_screens import PortedScreenMixin
 from deals.models import Deal
-from deals.tests.helpers import make_shop, make_user
+from deals.tests.helpers import DealTestCase, make_shop, make_user
 
 
 class TermsPageTests(PortedScreenMixin, TestCase):
@@ -102,3 +102,21 @@ class NarrowTopBarTests(TestCase):
     def test_a_narrow_phone_drops_the_wordmark_when_the_top_bar_has_buttons(self):
         css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
         self.assertIn('@media (max-width:389px){.topbar:has(.btn) .wordmark{display:none}}', css)
+
+
+class TermsBackButtonTests(DealTestCase):
+    def test_an_owner_goes_back_to_the_account_tab(self):
+        self.client.force_login(self.cafe_owner)
+        self.assertContains(self.client.get(reverse('terms')),
+                            f'<a class="btn ghost block" href="{reverse("accounts:shop_edit")}?tab=account">Back to My shop</a>')
+
+    def test_someone_without_a_shop_goes_back_home(self):
+        self.client.force_login(make_user('no_shop'))
+        self.assertContains(self.client.get(reverse('terms')), f'<a class="btn ghost block" href="{reverse("home")}">Back</a>')
+
+
+class NarrowPhoneWrapTests(TestCase):
+    def test_tabs_and_the_discover_title_stay_on_one_line_on_a_narrow_phone(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('#s-discover h1{font-size:var(--fs-lg)}', css)
+        self.assertIn('.seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}', css)

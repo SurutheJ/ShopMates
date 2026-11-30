@@ -295,3 +295,9 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
 
 /* A narrow phone has no room for the wordmark beside two top bar buttons; the logo stays. */
 @media (max-width:389px){.topbar:has(.btn) .wordmark{display:none}}
+
+/* A narrow phone: keep the tab labels and the Discover title on one line. */
+@media (max-width:389px){
+  #s-discover h1{font-size:var(--fs-lg)}
+  .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}
+}
