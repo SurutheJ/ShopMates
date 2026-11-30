@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome{% endblock %}
+
+{# Signed in but not in a shop yet. Visitors get home.html; shop members go to the inbox. #}
+{% block screen %}
+<section class="screen narrow active" id="s-welcome">
+  <div class="scroll">
+    <h1>Welcome, {{ user.username }}</h1>
+    <p class="muted">Set up your shop to find neighbors and propose a deal.</p>
+    <p class="muted">Joining a shop as staff? Ask the owner to add your username.</p>
+    <p><a class="btn ghost sm" href="{% url 'demo' %}">See how a deal works</a></p>
+  </div>
+  <div class="actionbar">
+    <a class="btn block" href="{% url 'accounts:shop_create' %}">Set up your shop</a>
+  </div>
+</section>
+{% endblock %}

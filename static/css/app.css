@@ -301,3 +301,6 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
   #s-discover h1{font-size:var(--fs-lg)}
   .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}
 }
+
+/* A long username breaks instead of running off the welcome screen. */
+#s-welcome h1{overflow-wrap:anywhere}
