@@ -33,7 +33,11 @@ def build_draft_prompt(proposer, recipient, passages=None):
         f'  "suggested_duration_days": integer from 1 to {settings.DEAL_MAX_DAYS}\n'
         '  "message_to_neighbor": string, a friendly note of at most 400 characters\n'
         'Choose terms that are roughly balanced in cost for both shops. When the typical spend of '
-        'the two shops differs a lot, prefer a lower cap or discount for the higher-priced shop.'
+        'the two shops differs a lot, prefer a lower cap or discount for the higher-priced shop.\n'
+        'The offer is the same percent discount at both shops: no dollar amounts off and no free items.\n'
+        'In offer_text and message_to_neighbor write discount_percent, redemption_cap, '
+        'suggested_duration_days and the typical spends if you like, but no other numbers: '
+        'no opening hours, times, dates or addresses.'
     )
 
 

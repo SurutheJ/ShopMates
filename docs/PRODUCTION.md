@@ -1,10 +1,10 @@
 # Deployment, cost, scale and security
 
-**Status: not deployed.** The app runs locally. This is the plan plus what we measured on a laptop. Prices are rough planning numbers, not quotes; check current pricing before relying on them.
+**Status: deployed on Render** (https://shopmates.onrender.com, free web service and free Postgres, set up by `render.yaml`). Load figures below were measured on a laptop, not on Render. Prices are rough planning numbers, not quotes; check current pricing before relying on them.
 
-## Deployment plan
+## Deployment
 
-Target is PythonAnywhere's free tier (steps and settings in [DEPLOYMENT.md](DEPLOYMENT.md)). Render or Railway are the fallback. Before relying on the host we need to confirm: the Gemini host is reachable (free PythonAnywhere uses an outbound allowlist), OpenStreetMap hosts are too, `collectstatic` works with prod settings, QR links use the public host name, and Google sign-in works with the host's redirect URI.
+Render's free plan (steps in [DEPLOYMENT.md](DEPLOYMENT.md)). Two limits matter: the site sleeps after 15 idle minutes (a first request took 37.5 s on 8 Dec 2026), and the free database is deleted some weeks after it is created. gunicorn runs 2 workers with 8 threads each, so a page does not wait behind an AI call.
 
 ## Resources
 
@@ -35,9 +35,9 @@ The data is business information, not personal, so the hosted API wins. We would
 Assumptions: users are owners and staff, 10 page views each, one AI call per user per day; voucher pages are the busiest public traffic.
 
 1. **Infrastructure:** a small managed host with 2 to 4 workers, PostgreSQL, Redis for shared cache, WhiteNoise or a CDN for static files.
-2. **First bottleneck:** SQLite's single writer, hit by many staff confirming redemptions at lunch. After that, synchronous model calls holding workers for seconds.
+2. **First bottleneck:** synchronous model calls, each holding a thread for seconds. In a local test 100 simultaneous users, with frequent AI requests, saw a median page time of 4.4 s (no errors).
 3. **AI cost:** about 10,000 calls a day, a few dollars a day at small-model pricing (estimate). It grows linearly with calls; the fallback and caching cap it.
-4. **Performance:** move to PostgreSQL, cache the public stats, run AI calls in a background worker with polling. Most foreign keys are indexed already.
+4. **Performance:** a paid PostgreSQL plan, cache the public stats, run AI calls in a background worker with polling. Most foreign keys are indexed already.
 5. **Architecture:** shared rate-limit store, task queue for AI calls, a scheduled `update_deal_statuses` (today statuses update when a page is read), email notifications, error tracking.
 
 ## Security and reliability

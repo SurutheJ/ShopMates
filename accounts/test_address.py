@@ -106,6 +106,15 @@ def exact_reply(*matches, **one):
     return response
 
 
+class FailureLogTests(TestCase):
+    def test_a_refused_search_logs_the_status_and_not_the_typed_text(self):
+        refused = requests.HTTPError(response=mock.Mock(status_code=403))
+        with mock.patch(GET, side_effect=refused), self.assertLogs('accounts', 'WARNING') as logs:
+            self.assertIsNone(geocode.search('12 secret street'))
+        self.assertIn('HTTPError, HTTP status 403', logs.output[0])
+        self.assertNotIn('secret', logs.output[0])
+
+
 class ExactPositionTests(TestCase):
     """One Nominatim lookup for the suggestion an owner picked, when the typing search knew the street only."""
 

@@ -30,7 +30,7 @@ Data is the `seed_showcase` neighborhood.
 | 7 | Fairness: cafe ($6, 65% margin) and bookstore ($24, 35%), both 10%, cap 50, 2 months | $132.00 and $240.00 by hand, lopsided | Same figures, 45% apart, suggests 17% for the bookstore | 9 | under 1 ms |
 | 8 | Live "Draft with AI", 15 calls in a row | Valid draft each time | 8 valid (0.9 to 5.3 s, median 1.1 s), 7 HTTP 429 quota errors that fell back to the built-in draft | 6 | 1.1 s median |
 
-Other results: retrieval on 20 labelled questions (14 development, 6 held-out) is under improvement 1. Guardrail cases: 9 of 9 handled correctly. Of the 8 live drafts that succeeded, all passed the number check. Row 3 shows the coach wording before the 2026-11-29 fix in failure 3. Full suite: 479 tests passing.
+Other results: retrieval on 20 labelled questions (14 development, 6 held-out) is under improvement 1. Guardrail cases: 9 of 9 handled correctly. Of the 8 live drafts that succeeded, all passed the number check. Row 3 shows the coach wording before the 2026-11-29 fix in failure 3. Full suite on 8 Dec 2026: 702 tests passing (the cap race test needs Postgres and is skipped on SQLite).
 
 ## Failure analysis
 
@@ -68,6 +68,18 @@ Did it work? Only partly. We built the list from the four development failures, 
 **3. Number check on draft text.** Before: the live model once wrote different percentages in its message than in its fields. Change: the offer text and message may only contain numbers that are the checked discount, cap, duration or a shop's typical spend. After: 8 of 8 live drafts passed. That is too few to measure a rejection rate; the blocked case is covered by tests.
 
 **4. Local guide (2026-11-30).** Added six Champaign and Urbana passages, each naming its source. First run: a winter calendar passage took over the development question about the best time to run a promotion near campus (Hit@1 13/14), because it used the words "near campus". After rewording that phrase: development 14/14 and 14/14, held-out 4/6 and 5/6, the same as before the change. The local questions in `ai/test_local_guide.py` were written for these passages, so they show the passages can be found, not how well retrieval does on new questions. The calendar passages need new dates after May 2027.
+
+**5. Showing up under load (2026-12-08).** Tested locally with gunicorn, production settings, Postgres and a stand-in AI that takes 5 s. Not measured on Render.
+
+| Test | Before | Change | After |
+|---|---|---|---|
+| Pages loaded while 4 owners use "Draft with AI" | 19.6 s | gunicorn 2 workers, 8 threads | 0.01 s |
+| 40 customers ask for a code within the same hour | 10 got one, 30 were refused (all share one address) | `VOUCHER_ISSUE_LIMIT_PER_HOUR=300` | 40 got one |
+| 20 codes confirmed at once, cap 5 (10 trials, with threads on) | up to 9 redeemed | lock the deal row while counting | 5 every time |
+
+With the fixes, 20 and 40 simultaneous users over 60 s had no errors and a median page time of 0.01 s.
+
+**6. Draft prompt and shop names (2026-12-08).** Before: 6 of 12 live drafts accepted across four shop pairs. Shops with digits in their names were always refused, and the model invented dollar amounts and free items. Change: names are ignored by the number check, and the prompt states the rules. After: 11 of 12 accepted; the other was a provider 503. A small sample on one day.
 
 ## Load and queries
 

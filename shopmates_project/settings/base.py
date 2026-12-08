@@ -252,6 +252,7 @@ LOGGING = {
     },
     'loggers': {
         'ai': {'handlers': ['console', 'file'], 'level': 'INFO', 'propagate': False},
+        'accounts': {'handlers': ['console', 'file'], 'level': 'INFO', 'propagate': False},
         # Unhandled server errors (500s). Warnings such as 404s stay out of the file.
         'django': {'handlers': ['console', 'file'], 'level': 'ERROR'},
     },
