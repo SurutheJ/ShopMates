@@ -79,7 +79,10 @@ def _validate(raw, today, shops=()):
     # (or gave the model), so they cannot contradict the fields above.
     allowed = {float(data['discount_percent']), float(data['redemption_cap']), float(days)}
     allowed |= {round(float(shop.typical_order_value), 2) for shop in shops}
-    if _numbers_in(f"{data['offer_text']} {message}") - allowed:
+    sentences = f"{data['offer_text']} {message}"
+    for shop in shops:      # "Cafe 217" is a name, not a number the model made up
+        sentences = sentences.replace(shop.name, '')
+    if _numbers_in(sentences) - allowed:
         raise ValueError('the text used numbers that differ from the checked terms')
     if len(message) > MESSAGE_MAX:
         message = message[:MESSAGE_MAX].rstrip()

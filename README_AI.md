@@ -57,7 +57,7 @@ Click -> Django view (login required, rate limited)
 - The live model's message text can disagree with the checked fields (one draft said "20% off drinks and 10% off books" while the checked discount was 15). Python checks fields and numbers, not meaning.
 - The coach's suggestion is filtered by wording rules, so an unhelpful idea can still be shown. The comparison above it is written by the app.
 - Retrieval missed 2 of 6 held-out questions.
-- A real Overpass request from Radar has not been made yet; tests patch the network.
+- Radar's nearby places come from the public Overpass server, which is often overloaded. On 8 Dec 2026 several requests got HTTP 502 and successful ones from a laptop took over 40 s. Radar then shows saved places, or ShopMates shops only. Tests patch the network.
 - OpenStreetMap does not return fitness studios with the query we use.
 - Match and radar weights are assumptions, not learned.
 

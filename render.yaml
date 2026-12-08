@@ -11,7 +11,8 @@ services:
     runtime: python
     plan: free
     buildCommand: ./build.sh
-    startCommand: gunicorn shopmates_project.wsgi:application
+    # Threads let other pages load while one request waits up to 15 s for the AI.
+    startCommand: gunicorn shopmates_project.wsgi:application --workers 2 --threads 8
     healthCheckPath: /healthz/
     envVars:
       - key: PYTHON_VERSION
@@ -24,6 +25,10 @@ services:
         fromDatabase:
           name: shopmates-db
           property: connectionString
+      # All visitors reach the app from Render's proxy address, so this "per address" limit
+      # on customer codes is in practice shared by everyone.
+      - key: VOUCHER_ISSUE_LIMIT_PER_HOUR
+        value: "300"
       - key: AI_API_KEY
         sync: false
       - key: GOOGLE_CLIENT_ID

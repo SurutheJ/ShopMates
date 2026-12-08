@@ -11,10 +11,10 @@ nothing about the quality of a live model's wording.
 
 import json
 import time
-from datetime import date
 from pathlib import Path
 
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
 from accounts.models import Shop
 from ai import playbook
@@ -24,7 +24,7 @@ from ai.client import AIError, default_client
 from ai.services import answer_playbook, draft_deal
 from deals.forms import DealTermsForm  # noqa: F401  (documented dependency of draft validation)
 
-TODAY = date(2026, 11, 15)
+TODAY = timezone.localdate()     # a fixed date goes stale: the terms form refuses a past end date
 
 # Frozen question sets (see ai/test_eval_sets.py). Each case is (question, expected passage id).
 EVAL_SETS = Path(__file__).resolve().parents[2] / 'eval_sets'

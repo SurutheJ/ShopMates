@@ -345,6 +345,9 @@ def redeem_voucher(code, user):
 
     try:
         with transaction.atomic():
+            # Lock the deal until this redemption is saved, so two confirmations at the same
+            # moment cannot both count the last free place. (SQLite ignores the lock.)
+            Deal.objects.select_for_update().get(pk=deal.pk)
             if redemptions_at(deal, voucher.honoring_shop) >= version.redemption_cap:
                 raise RedeemError('The redemption cap has been reached.', 'cap_reached')
             redemption = Redemption.objects.create(voucher=voucher, confirmed_by=user)

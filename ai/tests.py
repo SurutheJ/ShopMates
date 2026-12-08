@@ -1,16 +1,18 @@
 import json
-from datetime import date
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import requests
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
 from accounts.models import Shop
 from ai.client import AIError, GeminiClient, default_client
 from ai.prompts import build_draft_prompt
 from ai.services import draft_deal
 
-TODAY = date(2026, 11, 15)
+# The real date: the terms form refuses an end date in the past, so a fixed one stops working.
+TODAY = timezone.localdate()
 
 
 class FakeClient:
@@ -42,8 +44,8 @@ class DraftDealTests(TestCase):
         result = draft_deal(self.a, self.b, client=FakeClient(GOOD), today=TODAY)
         self.assertEqual(result['source'], 'ai')
         self.assertEqual(result['terms']['discount_percent'], 15)
-        self.assertEqual(result['terms']['start_date'], '2026-11-15')
-        self.assertEqual(result['terms']['end_date'], '2026-12-06')
+        self.assertEqual(result['terms']['start_date'], TODAY.isoformat())
+        self.assertEqual(result['terms']['end_date'], (TODAY + timedelta(days=21)).isoformat())
         self.assertEqual(result['message'], GOOD['message_to_neighbor'])
 
     def test_a_discount_above_the_limit_falls_back(self):
@@ -75,6 +77,17 @@ class DraftDealTests(TestCase):
         text = {'message_to_neighbor': "A 15% discount, up to 40 customers each, for 21 days. Your typical $24 spend vs our $9."}
         result = draft_deal(self.a, self.b, client=FakeClient({**GOOD, **text}), today=TODAY)
         self.assertEqual(result['source'], 'ai')
+
+    def test_digits_that_are_part_of_a_shop_name_are_accepted(self):
+        gym = Shop.objects.create(name='5th Street Fitness', category='fitness', address='3 C St', typical_order_value=45)
+        text = {'offer_text': '15% off at 5th Street Fitness', 'message_to_neighbor': 'Hello Pageturner!'}
+        result = draft_deal(gym, self.b, client=FakeClient({**GOOD, **text}), today=TODAY)
+        self.assertEqual(result['source'], 'ai', result['reason'])
+
+    def test_the_prompt_states_the_number_rule(self):
+        prompt = build_draft_prompt(self.a, self.b)
+        self.assertIn('no other numbers', prompt)
+        self.assertIn('opening hours', prompt)
 
     def test_missing_keys_fall_back(self):
         result = draft_deal(self.a, self.b, client=FakeClient({'offer_text': 'x'}), today=TODAY)

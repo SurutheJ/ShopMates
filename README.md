@@ -26,7 +26,7 @@ Team 22: Suruthe Jayachandran and Sahithi Madabhushi, equal contributors on the 
 - AI deal draft, deal coach and playbook Q&A, each checked in Python and each with a built-in fallback
 
 **Evaluation and testing**
-- 516 automated tests and a GitHub Actions workflow
+- 702 automated tests and a GitHub Actions workflow
 - `evaluate_ai` report with retrieval and guardrail results, failure analysis and measured improvements
 - Query counts and a load test
 
@@ -37,7 +37,9 @@ Team 22: Suruthe Jayachandran and Sahithi Madabhushi, equal contributors on the 
 **Documentation**
 - This README, `README_AI.md` and the files in `docs/`
 
-Still to come: hosting, a negotiation copilot, a terms checker and notifications. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Live at https://shopmates.onrender.com (Render free plan: the first visit after 15 idle minutes takes up to a minute).
+
+Still to come: a negotiation copilot, a terms checker and notifications. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Why it is different
 

@@ -14,6 +14,7 @@ Answers from both are saved for a day, and the views limit requests per user.
 """
 
 import hashlib
+import logging
 import re
 
 import requests
@@ -21,6 +22,8 @@ from django.conf import settings
 from django.core.cache import cache
 
 from ai.osm import HEADERS, category_for
+
+logger = logging.getLogger('accounts')
 
 TIMEOUT_SECONDS = 5
 SAVE_SECONDS = 24 * 3600
@@ -91,7 +94,10 @@ def search(text):
             place = _place(feature, number.group() if number else '')
             if place:
                 places.setdefault(place['label'], place)
-    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
+        # The error type and status only: never the text the owner typed.
+        status = getattr(getattr(exc, 'response', None), 'status_code', None)
+        logger.warning('address search failed: %s, HTTP status %s', type(exc).__name__, status)
         return None
     results = list(places.values())[:SHOW]
     cache.set(key, results, SAVE_SECONDS)
