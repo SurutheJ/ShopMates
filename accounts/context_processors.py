@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
@@ -30,4 +31,5 @@ def current_shop(request):
         'my_shop': shop,
         'nav_active': NAV_FOR_VIEW.get(match.view_name) if match else None,
         'inbox_waiting': waiting,
+        'geoapify_credit': bool(settings.GEOAPIFY_API_KEY),      # the credit its free plan asks for
     }

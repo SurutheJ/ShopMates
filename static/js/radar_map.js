@@ -14,12 +14,14 @@
   var tierColour = { Great: token('--teal'), Good: token('--sun'), Possible: token('--coral') };
   var ink = token('--ink');
 
+  var credit = document.body.hasAttribute('data-geoapify')      // the site uses Geoapify, whose free plan asks for this link
+    ? ' \u00b7 Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a>' : '';
   var map = L.map(el, { attributionControl: false });
   L.control.attribution({ prefix: false }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     referrerPolicy: 'origin',   // OpenStreetMap refuses tiles that arrive with no Referer; the site-wide policy sends none
-    attribution: '© OpenStreetMap contributors'
+    attribution: '© OpenStreetMap contributors' + credit
   }).addTo(map);
   var markers = L.layerGroup().addTo(map);
 

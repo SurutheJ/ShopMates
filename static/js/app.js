@@ -294,6 +294,15 @@
       searchNote.textContent = places.length
         ? 'Choose your address. Data \u00a9 OpenStreetMap contributors.'
         : 'No match. Add the city, or try the street name.';
+      if (places.length && document.body.hasAttribute('data-geoapify')) {      // the credit Geoapify's free plan asks for
+        var link = document.createElement('a');
+        link.href = 'https://www.geoapify.com/';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Geoapify';
+        searchNote.appendChild(document.createTextNode(' Powered by '));
+        searchNote.appendChild(link);
+      }
       if (places.length) {                   // a choice is on offer, so a dropped pin gives way to it
         tellMap('address-found');
         clearPick();

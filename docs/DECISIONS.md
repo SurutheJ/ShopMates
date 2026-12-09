@@ -52,6 +52,7 @@ Keep this current. When a decision changes, edit it here with the date.
 | I28 | Demo shops are made up and their addresses are a street name with no house number, marked "(example)" (changed 2026-11-30) | A made-up shop must not sit at a real business or home. Real places appear only through Radar, from OpenStreetMap |
 | I29 | The playbook has six Champaign and Urbana passages: districts, streets and the 2026-27 university calendar. Each names its source and they are not used to draft deals (added 2026-11-30) | Local answers with something an owner can check |
 | I30 | A signed-in person without a shop sees a welcome screen (set up a shop, staff note, worked example), not the landing page (added 2026-11-30) | They have already signed up, so the pitch is not useful |
+| I31 | With `GEOAPIFY_API_KEY` set, the server gets address suggestions and Radar's nearby places from Geoapify (4 s timeout for places, 5 s for addresses), keeps the places 7 days like the Overpass ones, and shows "Powered by Geoapify" beside the OpenStreetMap credit. A failure falls back to Photon and to the browser's Overpass search; with no key nothing changes (added 2026-12-08) | Overpass took 28 to 48 s (I19). The key stays on the server, and a failed request is logged as its type and status only, because the error text carries the key. Geoapify's Places docs say results may be stored; its terms are silent. Only a rounded position is sent. Free plan: 3,000 credits a day, 5 requests a second |
 
 ## Open
 

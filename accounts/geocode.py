@@ -1,7 +1,8 @@
 """
 Address search for the shop form, so owners pick an address and never type coordinates.
 
-Two free OpenStreetMap services, neither needing a key, each for what it does well:
+With a Geoapify key (ai/geoapify.py) the suggestions come from Geoapify, and Photon below is the fallback.
+Without one, two free OpenStreetMap services, neither needing a key, each for what it does well:
 
 - Photon (https://photon.komoot.io) suggests addresses while the owner types, and copes
   with typos. It sometimes knows only the street, which can put a pin hundreds of
@@ -21,6 +22,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
+from ai import geoapify
 from ai.osm import HEADERS, category_for
 
 logger = logging.getLogger('accounts')
@@ -69,6 +71,48 @@ def _place(feature, typed_number):
             'category': _category(found)}
 
 
+def _geoapify_place(feature, typed_number):
+    """One Geoapify suggestion as our dict, or None when it is not a street or a building."""
+    found = feature['properties']
+    kind, street, number = found.get('result_type'), found.get('street'), found.get('housenumber')
+    name = found.get('name', '')
+    if kind not in ('building', 'amenity', 'street') or not street:
+        return None
+    approximate = not number
+    if approximate:
+        number = typed_number    # the map knows the street only, so keep the number the owner typed
+    address = f'{number} {street}' if number else street
+    city = found.get('city', '')
+    region = ' '.join(part for part in (found.get('state'), found.get('postcode')) if part)
+    label = ', '.join(part for part in (address, city, region) if part)
+    if kind == 'amenity' and name and name != street:
+        label = f'{label} ({name})'
+    category = geoapify.category_for([found.get('category')]) if kind == 'amenity' else 'other'
+    return {'label': label, 'address': address[:200], 'city': city[:80], 'state': found.get('state', ''),
+            'lat': round(float(found['lat']), 6), 'lon': round(float(found['lon']), 6), 'approximate': approximate,
+            'category': '' if category == 'other' else category}
+
+
+def _ask(url, params, convert, number, headers=None):
+    """
+    The suggestions {label: dict} from one search service, or None when it fails. `convert` turns one answer into
+    our dict. Only the error type and status are logged: never the text the owner typed, or the key in the address.
+    """
+    try:
+        response = requests.get(url, headers=headers, timeout=TIMEOUT_SECONDS, params=params)
+        response.raise_for_status()
+        places = {}
+        for feature in response.json()['features']:
+            place = convert(feature, number.group() if number else '')
+            if place:
+                places.setdefault(place['label'], place)
+        return places
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
+        status = getattr(getattr(exc, 'response', None), 'status_code', None)
+        logger.warning('address search failed: %s, HTTP status %s', type(exc).__name__, status)
+        return None
+
+
 def search(text):
     """
     Up to 5 places for the typed text, as dicts with label, address, city, state, lat, lon,
@@ -84,21 +128,16 @@ def search(text):
         return saved
     lat, lon = settings.ADDRESS_SEARCH_NEAR
     number = re.match(r'\d+[A-Za-z]?(?=\s)', text)
-    try:
-        response = requests.get(
-            settings.ADDRESS_SEARCH_URL, headers=HEADERS, timeout=TIMEOUT_SECONDS,
-            params={'q': text, 'limit': ASK_FOR, 'lang': 'en', 'lat': lat, 'lon': lon})
-        response.raise_for_status()
-        places = {}
-        for feature in response.json()['features']:
-            place = _place(feature, number.group() if number else '')
-            if place:
-                places.setdefault(place['label'], place)
-    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
-        # The error type and status only: never the text the owner typed.
-        status = getattr(getattr(exc, 'response', None), 'status_code', None)
-        logger.warning('address search failed: %s, HTTP status %s', type(exc).__name__, status)
-        return None
+    places = None
+    if settings.GEOAPIFY_API_KEY:
+        places = _ask(settings.GEOAPIFY_ADDRESS_URL, {
+            'text': text, 'limit': ASK_FOR, 'lang': 'en', 'format': 'geojson', 'filter': 'countrycode:us',
+            'bias': f'proximity:{lon},{lat}', 'apiKey': settings.GEOAPIFY_API_KEY}, _geoapify_place, number)
+    if places is None:       # no key, or Geoapify failed
+        places = _ask(settings.ADDRESS_SEARCH_URL, {'q': text, 'limit': ASK_FOR, 'lang': 'en', 'lat': lat, 'lon': lon},
+                      _place, number, headers=HEADERS)
+        if places is None:
+            return None
     results = list(places.values())[:SHOW]
     cache.set(key, results, SAVE_SECONDS)
     return results

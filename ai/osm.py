@@ -106,12 +106,16 @@ def saved(user, lat, lon, radius_m):
     return entry.payload, timezone.now() - entry.fetched_at < timedelta(days=CACHE_DAYS)
 
 
-def save(user, lat, lon, radius_m, reply):
-    """Check a reply from the browser and keep its places. ValueError when it cannot be used."""
-    places = _places(reply)
+def keep(user, lat, lon, radius_m, places):
+    """Keep places already in our shape (from the browser's reply or from ai/geoapify.py) for this user and area."""
     OsmQueryCache.objects.update_or_create(
         key=_key(user, lat, lon, radius_m), defaults={'payload': places, 'fetched_at': timezone.now()})
     return places
+
+
+def save(user, lat, lon, radius_m, reply):
+    """Check a reply from the browser and keep its places. ValueError when it cannot be used."""
+    return keep(user, lat, lon, radius_m, _places(reply))
 
 
 def _plain(name):
