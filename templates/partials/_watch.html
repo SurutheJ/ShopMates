@@ -1,0 +1,7 @@
+{% load static %}
+{# The demo video. On a computer it sits on the left of the page; on phones and tablets the button opens it (no JavaScript: the browser's popover). #}
+<button class="watch-btn" type="button" popovertarget="watch">&#9654; Watch how it works</button>
+<div class="watch" id="watch" popover>
+  <video src="{% static 'video/shopmates.mp4' %}" poster="{% static 'video/shopmates-poster.jpg' %}" autoplay muted loop playsinline controls aria-label="How ShopMates works, a short video without sound"></video>
+  <button class="watch-close icon-btn" type="button" popovertarget="watch" popovertargetaction="hide" aria-label="Close video">&#10005;</button>
+</div>

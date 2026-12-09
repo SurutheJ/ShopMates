@@ -88,6 +88,7 @@ class DraftDealTests(TestCase):
         prompt = build_draft_prompt(self.a, self.b)
         self.assertIn('no other numbers', prompt)
         self.assertIn('opening hours', prompt)
+        self.assertIn('offer_text must state the discount', prompt)
 
     def test_missing_keys_fall_back(self):
         result = draft_deal(self.a, self.b, client=FakeClient({'offer_text': 'x'}), today=TODAY)

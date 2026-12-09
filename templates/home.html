@@ -8,6 +8,7 @@
 
 {% block screen %}
 <section class="screen narrow active" id="s-landing">
+  {% include "partials/_watch.html" %}
   <div class="scroll">
     <div class="hero">
       {% load static %}<img class="hero-mark" src="{% static 'img/logo-mark.png' %}" alt="">
@@ -20,7 +21,6 @@
       <li><span><b>Redeem</b>Customers scan your QR code. The partner shop's staff confirm their one-time code on a phone.</span></li>
       <li><span><b>Review</b>See customers sent versus received, the estimated discount cost, and whether the deal is fair.</span></li>
     </ol>
-    <a class="btn ghost block" href="{% url 'demo' %}">See a worked example</a>
   </div>
   <div class="actionbar">
     <a class="btn ghost" href="{% url 'account_login' %}">Log in</a>

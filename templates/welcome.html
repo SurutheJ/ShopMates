@@ -9,7 +9,7 @@
     <h1>Welcome, {{ user.username }}</h1>
     <p class="muted">Set up your shop to find neighbors and propose a deal.</p>
     <p class="muted">Joining a shop as staff? Ask the owner to add your username.</p>
-    <p><a class="btn ghost sm" href="{% url 'demo' %}">See how a deal works</a></p>
+    {% include "partials/_watch.html" %}
   </div>
   <div class="actionbar">
     <a class="btn block" href="{% url 'accounts:shop_create' %}">Set up your shop</a>
