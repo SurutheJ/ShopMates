@@ -226,6 +226,13 @@ ADDRESS_EXACT_URL = 'https://nominatim.openstreetmap.org/search'      # one look
 ADDRESS_SEARCH_NEAR = (40.1106, -88.2284)    # results near here (Champaign) are listed first
 ADDRESS_SEARCH_LIMIT_PER_HOUR = env_int('ADDRESS_SEARCH_LIMIT_PER_HOUR', 200)  # per user
 
+# Geoapify (ai/geoapify.py). With a key, address suggestions and Radar's nearby places come from it, asked by
+# the server so the key never reaches a browser; with no key the services above are used, as before.
+GEOAPIFY_API_KEY = get_env('GEOAPIFY_API_KEY', default='')
+GEOAPIFY_ADDRESS_URL = 'https://api.geoapify.com/v1/geocode/autocomplete'
+GEOAPIFY_PLACES_URL = 'https://api.geoapify.com/v2/places'
+TEST_RUNNER = 'shopmates_project.runner.TestRunner'      # starts every test run with no Geoapify key
+
 # ---------------------------------------------------------------------------
 # Logging. Console for the dev server and the host's log viewer, plus a rotating
 # file so errors do not vanish. The 'ai' logger records why a feature used its

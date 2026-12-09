@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body{% if geoapify_credit %} data-geoapify{% endif %}>
 {% include "partials/_icons.html" %}
 <div class="app{% block app_class %}{% if not my_shop %} bare{% endif %}{% endblock %}">
   <header class="topbar">

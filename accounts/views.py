@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from ai import embeddings, osm
+from ai import embeddings, geoapify, osm
 from ai.matching import pros_and_cons
 from ai.radar import radar as radar_results
 from deals.results import shop_results
@@ -235,17 +235,21 @@ def radar(request):
         return render(request, 'accounts/radar.html',
                       {'limit_reached': limit, 'shop_approved': request.shop.is_approved}, status=429)
     started = time.monotonic()
-    places, fresh, search = [], False, None
+    places, fresh, search, asked = [], False, None, False
     if settings.RADAR_OSM_ENABLED and has_location:
         area = (request.shop.latitude, request.shop.longitude, radius)
         places, fresh = osm.saved(request.user, *area)
+        if not fresh and settings.GEOAPIFY_API_KEY and allow(f'radar-places:{request.user.pk}', settings.RADAR_PLACES_LIMIT_PER_HOUR):
+            found = geoapify.nearby(*area)      # the server asks, quickly (ai/geoapify.py); None means it failed
+            if found is not None:
+                places, fresh, asked = osm.keep(request.user, *area, found), True, True
         if not fresh:      # the page asks the browser to search (static/js/radar_places.js)
             search = {'url': settings.RADAR_OSM_URL, 'query': osm.query(*area), 'have_saved': bool(places),
                       'save': f"{reverse('accounts:radar_places')}?{urlencode({'radius': radius, 'category': category})}"}
     context = _radar_context(request, radius, category, places)
     if has_location:
         AIRequestLog.objects.create(
-            user=request.user, feature='radar', source='saved' if places or fresh else 'shopmates',
+            user=request.user, feature='radar', source='geoapify' if asked else 'saved' if places or fresh else 'shopmates',
             status=AIRequestLog.Status.OK, latency_ms=round((time.monotonic() - started) * 1000))
     return render(request, 'accounts/radar.html', {**context, 'search': search})
 

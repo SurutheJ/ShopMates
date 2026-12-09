@@ -88,6 +88,7 @@ Set these in `.env`. Never commit it. `.env.example` lists them all.
 | `AI_API_KEY` | Gemini key. Leave empty and every AI feature uses its built-in fallback. |
 | `AI_API_MODEL`, `AI_API_BASE_URL` | Model and endpoint. Defaults are in `.env.example`. |
 | `AI_EMBEDDING_MODEL` | Compares shop descriptions for Radar. After seeding with a key, run `python manage.py embed_shops`. |
+| `GEOAPIFY_API_KEY` | Optional. With a key, address suggestions and Deal Radar's nearby places come from Geoapify, asked by the server; without one the free OpenStreetMap services are used. The free plan asks for a "Powered by Geoapify" credit, which the app shows. |
 | `RADAR_OSM_ENABLED` | `False` stops Deal Radar from looking up nearby places on OpenStreetMap. |
 | `RADAR_LIMIT_PER_DAY` | Deal Radar views per user per day. Default 200. |
 

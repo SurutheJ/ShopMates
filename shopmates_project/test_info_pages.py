@@ -30,7 +30,7 @@ class TermsPageTests(PortedScreenMixin, TestCase):
     def test_terms_name_every_outside_service_that_receives_data(self):
         self.sign_in_owner()
         html = self.page('/terms/')
-        for service in ('Gemini', 'Photon', 'Nominatim', 'OpenStreetMap', 'Google', 'Render'):
+        for service in ('Gemini', 'Photon', 'Nominatim', 'Geoapify', 'OpenStreetMap', 'Google', 'Render'):
             self.assertIn(service, html)
 
     def test_the_only_link_is_on_the_my_shop_account_tab(self):
