@@ -1,12 +1,11 @@
-"""The Terms and Conditions page, the worked example at /demo/, and smooth scrolling."""
+"""The Terms and Conditions page, the demo video, and smooth scrolling."""
 import re
 
 from django.conf import settings
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from accounts.test_public_screens import PortedScreenMixin
-from deals.models import Deal
 from deals.tests.helpers import DealTestCase, make_shop, make_user
 
 
@@ -46,27 +45,27 @@ class TermsPageTests(PortedScreenMixin, TestCase):
         self.assertNotIn('type="checkbox"', html)
 
 
-class DemoPageTests(PortedScreenMixin, TestCase):
-    def test_the_example_is_public_labelled_made_up_and_linked_from_the_landing_page(self):
-        html = self.page('/demo/')
+class DemoVideoTests(PortedScreenMixin, TestCase):
+    def test_the_landing_page_plays_the_video_by_itself_and_on_a_loop(self):
+        html = self.page(reverse('home'))
         self.assert_ported(html)
-        self.assertIn('Both shops are made up', html)
-        self.assertIn('href="/demo/"', self.page(reverse('home')))
+        video = re.search(r'<video[^>]*>', html).group()
+        for attribute in ('autoplay', 'muted', 'loop', 'playsinline', 'controls'):
+            self.assertIn(attribute, video)
+        self.assertIn('video/shopmates', html)
+        self.assertTrue((settings.BASE_DIR / 'static' / 'video' / 'shopmates.mp4').is_file())
 
-    def test_the_figures_come_from_the_fairness_calculator(self):
-        html = self.page('/demo/')
-        for figure in ('$132.00', '$240.00', '45%', '17%'):
-            self.assertIn(figure, html)
+    def test_small_screens_get_a_button_that_opens_the_video(self):
+        html = self.page(reverse('home'))
+        self.assertIn('popovertarget="watch"', html)
+        self.assertIn('id="watch" popover', html)
 
-    def test_each_step_can_be_jumped_to(self):
-        html = self.page('/demo/')
-        for n in range(1, 6):
-            self.assertIn(f'href="#step-{n}"', html)
-            self.assertIn(f'id="step-{n}"', html)
+    def test_someone_without_a_shop_can_watch_it_too(self):
+        self.client.force_login(make_user('newcomer'))
+        self.assertIn('popovertarget="watch"', self.page(reverse('home')))
 
-    def test_viewing_the_example_creates_nothing(self):
-        self.page('/demo/')
-        self.assertEqual(Deal.objects.count(), 0)
+    def test_the_worked_example_page_is_gone(self):
+        self.assertEqual(self.client.get('/demo/').status_code, 404)
 
 
 class SmoothScrollTests(TestCase):
@@ -82,7 +81,7 @@ class NoRepeatedAccountButtonsTests(TestCase):
         return re.search(r'<header class="topbar">(.*?)</header>', self.client.get(url).content.decode(), re.S).group(1)
 
     def test_top_bar_has_no_log_in_or_sign_up_there(self):
-        for url in (reverse('home'), reverse('account_signup'), reverse('account_login'), '/demo/'):
+        for url in (reverse('home'), reverse('account_signup'), reverse('account_login')):
             top = self.top_bar(url)
             self.assertNotIn(f'href="{reverse("account_login")}"', top, url)
             self.assertNotIn(f'href="{reverse("account_signup")}"', top, url)
@@ -120,3 +119,11 @@ class NarrowPhoneWrapTests(TestCase):
         css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
         self.assertIn('#s-discover h1{font-size:var(--fs-lg)}', css)
         self.assertIn('.seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}', css)
+
+
+class PageTransitionTests(SimpleTestCase):
+    def test_pages_animate_into_each_other_only_when_motion_is_welcome(self):
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        block = css.split('/* Page transitions')[-1]
+        self.assertIn('@media (prefers-reduced-motion:no-preference)', block)
+        self.assertIn('@view-transition{navigation:auto}', block)

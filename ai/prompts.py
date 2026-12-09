@@ -35,6 +35,7 @@ def build_draft_prompt(proposer, recipient, passages=None):
         'Choose terms that are roughly balanced in cost for both shops. When the typical spend of '
         'the two shops differs a lot, prefer a lower cap or discount for the higher-priced shop.\n'
         'The offer is the same percent discount at both shops: no dollar amounts off and no free items.\n'
+        'offer_text must state the discount as the discount_percent figure followed by %, for example "15% off".\n'
         'In offer_text and message_to_neighbor write discount_percent, redemption_cap, '
         'suggested_duration_days and the typical spends if you like, but no other numbers: '
         'no opening hours, times, dates or addresses.'

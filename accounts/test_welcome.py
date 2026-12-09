@@ -17,7 +17,7 @@ class WelcomeScreenTests(DealTestCase):
         self.assertIn('<h1>Welcome, newcomer</h1>', html)
         self.assertIn(f'<a class="btn block" href="{reverse("accounts:shop_create")}">Set up your shop</a>', html)
         self.assertIn('Joining a shop as staff? Ask the owner to add your username.', html)
-        self.assertRegex(html, rf'<a [^>]*href="{reverse("demo")}">See how a deal works</a>')
+        self.assertIn('popovertarget="watch"', html)
 
     def test_the_welcome_screen_does_not_repeat_the_sales_page(self):
         html = self.home(make_user('newcomer')).content.decode()
@@ -32,7 +32,7 @@ class WelcomeScreenTests(DealTestCase):
     def test_visitors_still_get_the_landing_page(self):
         html = self.home().content.decode()
         self.assertIn('Neighboring shops promote each other.', html)
-        self.assertIn('See a worked example', html)
+        self.assertIn('Watch how it works', html)
         self.assertIn(reverse('account_signup'), html)
         self.assertNotIn('Welcome,', html)
 
