@@ -212,6 +212,7 @@ AI_API_BASE_URL = get_env('AI_API_BASE_URL', default='https://generativelanguage
 AI_EMBEDDING_MODEL = get_env('AI_EMBEDDING_MODEL', default='gemini-embedding-001')   # compares shop descriptions
 AI_TIMEOUT_SECONDS = env_int('AI_TIMEOUT_SECONDS', 15)
 AI_DRAFT_LIMIT_PER_HOUR = env_int('AI_DRAFT_LIMIT_PER_HOUR', 10)  # per user
+AI_REPLAY_HOURS = env_int('AI_REPLAY_HOURS', 0)  # for demos: reuse a good AI reply this long; 0 is off
 
 # Deal Radar: also list nearby shops from OpenStreetMap. The owner's browser asks the service below
 # (ai/osm.py says why) and the reply is kept for 7 days. False means no outside search at all.
