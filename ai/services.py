@@ -35,7 +35,7 @@ def _reply_key(prompt):
 
 
 def _ask(client, prompt):
-    """(reply, prompt): the saved reply if there is one, else a new one from the model."""
+    """The saved reply if there is one, else a new one from the model."""
     saved = cache.get(_reply_key(prompt)) if settings.AI_REPLAY_HOURS > 0 else None
     return saved if saved is not None else client.generate_json(prompt)
 
