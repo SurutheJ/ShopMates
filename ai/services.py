@@ -7,12 +7,14 @@ missing, the call fails, or the output is invalid, a rule-based draft is
 returned instead, so the feature never blocks the owner.
 """
 
+import hashlib
 import logging
 import math
 import re
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
 
 from deals.forms import DealTermsForm
@@ -24,6 +26,24 @@ from .prompts import build_balance_prompt, build_draft_prompt, build_playbook_pr
 logger = logging.getLogger('ai')
 
 MESSAGE_MAX = 400
+
+
+# Saved replies, for demos: with AI_REPLAY_HOURS above 0, a reply that passed its checks is stored and
+# shown again for the same prompt. A change to the shops, figures or question changes the prompt.
+def _reply_key(prompt):
+    return 'ai-reply:' + hashlib.sha256(prompt.encode()).hexdigest()
+
+
+def _ask(client, prompt):
+    """(reply, prompt): the saved reply if there is one, else a new one from the model."""
+    saved = cache.get(_reply_key(prompt)) if settings.AI_REPLAY_HOURS > 0 else None
+    return saved if saved is not None else client.generate_json(prompt)
+
+
+def _save(prompt, reply):
+    """Call only after the reply passed its checks, so a bad one is never shown twice."""
+    if settings.AI_REPLAY_HOURS > 0:
+        cache.set(_reply_key(prompt), reply, settings.AI_REPLAY_HOURS * 3600)
 
 
 def draft_deal(proposer, recipient, client='default', today=None):
@@ -41,8 +61,10 @@ def draft_deal(proposer, recipient, client='default', today=None):
     reason = 'AI is not configured.'
     if client is not None:
         try:
-            raw = client.generate_json(build_draft_prompt(proposer, recipient, passages))
+            prompt = build_draft_prompt(proposer, recipient, passages)
+            raw = _ask(client, prompt)
             result = _validate(raw, today, (proposer, recipient))
+            _save(prompt, raw)
             result['sources'] = sources
             return result
         except AIError as exc:
@@ -232,7 +254,8 @@ def explain_balance(summary, client='default'):
     reason = 'AI is not configured.'
     if client is not None:
         try:
-            raw = client.generate_json(build_balance_prompt(facts))
+            prompt = build_balance_prompt(facts)
+            raw = _ask(client, prompt)
             text = raw.get('suggestion')
             text = ' '.join(text.split()) if isinstance(text, str) else ''
             if not 0 < len(text) <= SUGGESTION_MAX:
@@ -241,6 +264,7 @@ def explain_balance(summary, client='default'):
                 raise ValueError('it used numbers, which only the app may state')
             if _CLAIM.search(text):
                 raise ValueError('it reported on the results, which only the app may state')
+            _save(prompt, raw)
             return {**result, 'source': 'ai', 'reason': '', 'explanation': f'{comparison} Suggestion: {text}'}
         except AIError as exc:
             reason = str(exc)
@@ -277,7 +301,8 @@ def answer_playbook(question, client='default', k=3):
     reason = 'AI is not configured, so the matching passages are shown as they are.'
     if client is not None:
         try:
-            raw = client.generate_json(build_playbook_prompt(question, passages))
+            prompt = build_playbook_prompt(question, passages)
+            raw = _ask(client, prompt)
             answer = str(raw.get('answer', '')).strip()
             used = raw.get('used', [])
             if not answer:
@@ -285,6 +310,7 @@ def answer_playbook(question, client='default', k=3):
             valid_ids = {p['id'] for p in passages}
             if not isinstance(used, list) or not set(used) <= valid_ids:
                 raise ValueError('it cited a source that was not retrieved')
+            _save(prompt, raw)
             return {'source': 'ai', 'reason': '', 'answer': answer[:ANSWER_MAX], 'passages': passages}
         except AIError as exc:
             reason = f'{exc} The matching passages are shown instead.'
