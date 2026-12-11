@@ -302,8 +302,10 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
   .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}
 }
 
-/* Four Inbox tabs on a phone: keep "Your turn · 0" and "Running · 1" on one line (they wrapped from 390 to 430 px). */
-@media (max-width:520px){#s-inbox .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}}
+/* Four Inbox tabs: keep "Your turn · 1" on one line. It wrapped from 390 to 430 px (phones) and from 1100 px up, where
+   the two-column Inbox gives the tabs a list pane only 420 px wide. */
+#s-inbox .seg button{white-space:nowrap;padding-inline:2px}
+@media (max-width:520px){#s-inbox .seg button{font-size:var(--fs-sm)}}
 
 /* A long username breaks instead of running off the welcome screen. */
 #s-welcome h1{overflow-wrap:anywhere}
