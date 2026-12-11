@@ -120,6 +120,11 @@ class NarrowPhoneWrapTests(TestCase):
         self.assertIn('#s-discover h1{font-size:var(--fs-lg)}', css)
         self.assertIn('.seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}', css)
 
+    def test_the_four_inbox_tabs_stay_on_one_line_on_any_phone(self):
+        # At 390 to 430 px (most phones) "Your turn · 0" and "Running · 1" wrapped their count onto a second line.
+        css = (settings.BASE_DIR / 'static' / 'css' / 'app.css').read_text()
+        self.assertIn('@media (max-width:520px){#s-inbox .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}}', css)
+
 
 class PageTransitionTests(SimpleTestCase):
     def test_pages_animate_into_each_other_only_when_motion_is_welcome(self):

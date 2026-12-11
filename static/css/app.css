@@ -302,6 +302,9 @@ a.chip{display:inline-flex;align-items:center;text-decoration:none}   /* Discove
   .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}
 }
 
+/* Four Inbox tabs on a phone: keep "Your turn · 0" and "Running · 1" on one line (they wrapped from 390 to 430 px). */
+@media (max-width:520px){#s-inbox .seg button{white-space:nowrap;padding-inline:2px;font-size:var(--fs-sm)}}
+
 /* A long username breaks instead of running off the welcome screen. */
 #s-welcome h1{overflow-wrap:anywhere}
 /* Page transitions: the next page slides up and fades in while the navigation stays put. Plain CSS
